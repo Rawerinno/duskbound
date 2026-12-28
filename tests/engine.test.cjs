@@ -1,7 +1,7 @@
 const test=require("node:test"),assert=require("node:assert/strict"),D=require("../game.js");
 const start=(hero="vela",seed=42)=>{const s=D.createRun(hero,seed);assert.ok(D.enter(s,"0-0"));return s};
-test("six champions, 145 cards, solo start and two unique contracts",()=>{
- assert.equal(D.HEROES.length,6);assert.equal(Object.keys(D.CARDS).length,145);assert.equal(D.ENEMIES.length,6);assert.equal(D.QUESTS.length,12);assert.equal(D.EVENTS.length,30);
+test("six champions, 200 cards, solo start and two unique contracts",()=>{
+ assert.equal(D.HEROES.length,6);assert.equal(Object.keys(D.CARDS).length,200);assert.equal(D.ENEMIES.length,6);assert.equal(D.QUESTS.length,12);assert.equal(D.EVENTS.length,30);
  for(const h of D.HEROES){const s=D.createRun(h.id,42);assert.equal(s.hp,h.hp);assert.equal(s.deck.length,13);assert.ok(D.validSave(s));assert.equal(s.map.length,16);assert.equal(s.allies.length,0);assert.equal(s.quests.length,2);assert.notEqual(D.questDef(s.quests[0]).ally,D.questDef(s.quests[1]).ally);}
 });
 test("1000 seeds: three opening battles, irregular connected DAG, all room types and only one Loom",()=>{
@@ -117,7 +117,7 @@ test("new quests are randomized independently of the world and persist on migrat
 });
 
 test("five acts are distinct, with six exclusive events, dedicated enemies and five rare chambers",()=>{
- assert.equal(D.ACTS.length,5);assert.equal(D.ALL_ENEMIES.length,33);assert.equal(new Set(D.ALL_ENEMIES.map(e=>e.id)).size,33);assert.equal(new Set(D.ACTS.flatMap(a=>a.events)).size,30);assert.equal(D.LOOMS.length,5);
+ assert.equal(D.ACTS.length,5);assert.equal(D.ALL_ENEMIES.length,38);assert.equal(new Set(D.ALL_ENEMIES.map(e=>e.id)).size,38);assert.equal(new Set(D.ACTS.flatMap(a=>a.events)).size,30);assert.equal(D.LOOMS.length,5);
  for(let act=0;act<5;act++){const realm=D.ACTS[act],s=D.createRun("vela",act,5);s.act=act;const seen=new Set();
   for(let n=0;n<realm.normal.length;n++){const node=s.map[0][0];s.path=[];s.floor=0;s.phase="map";node.type="battle";assert.ok(D.enter(s,node.id));seen.add(s.battle.enemies[0].id);assert.ok(realm.normal.some(e=>e.id===s.battle.enemies[0].id));}
   assert.equal(seen.size,realm.normal.length);

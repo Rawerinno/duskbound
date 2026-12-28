@@ -43,7 +43,7 @@ jobs:
           --name Duskbound
           --add-data "index.html;." --add-data "style.css;."
           --add-data "art.js;." --add-data "game.js;." --add-data "app.js;."
-          --add-data "cards-art.js;." --add-data "sprites.js;." --add-data "elite-art.js;." --add-data "act-sprites-a.js;." --add-data "act-sprites-b.js;." --add-data "campaign-art.js;." --add-data "potion-art.js;." --add-data "relic-expansion-art.js;."
+          --add-data "cards-art.js;." --add-data "sprites.js;." --add-data "elite-art.js;." --add-data "act-sprites-a.js;." --add-data "act-sprites-b.js;." --add-data "campaign-art.js;." --add-data "potion-art.js;." --add-data "relic-expansion-art.js;." --add-data "invasion-art.js;."
           --add-data "world-art.js;." --add-data "sound-bank.js;." --add-data "sound.js;."
           launch.py
       - name: Smoke test packaged executable
@@ -67,19 +67,19 @@ jobs:
           path: release
       - name: Package offline game and checksum
         run: |
-          zip -9 release/Duskbound-v0.7.0.zip index.html style.css art.js cards-art.js sprites.js elite-art.js act-sprites-a.js act-sprites-b.js campaign-art.js potion-art.js relic-expansion-art.js world-art.js sound-bank.js sound.js game.js app.js README.md
+          zip -9 release/Duskbound-v0.8.0.zip index.html style.css art.js cards-art.js sprites.js elite-art.js act-sprites-a.js act-sprites-b.js campaign-art.js potion-art.js relic-expansion-art.js invasion-art.js world-art.js sound-bank.js sound.js game.js app.js README.md
           cd release
-          sha256sum Duskbound.exe Duskbound-v0.7.0.zip > SHA256SUMS.txt
+          sha256sum Duskbound.exe Duskbound-v0.8.0.zip > SHA256SUMS.txt
       - uses: actions/upload-artifact@v4
         with:
-          name: Duskbound-release-v0.7.0
+          name: Duskbound-release-v0.8.0
           path: release/
       - name: Publish one-click Windows release
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          if ! gh release view v0.7.0 >/dev/null 2>&1; then
-            gh release create v0.7.0 release/Duskbound.exe release/Duskbound-v0.7.0.zip release/SHA256SUMS.txt --target "$GITHUB_SHA" --title "Duskbound v0.7.0 — Treasury of Souls" --notes "Download Duskbound.exe and double-click it to open the game in your default browser. All game assets are bundled; Python, Ollama and internet access are not required. Keep the launcher window open while playing. Unsigned Windows x64 executable; checksum included. New: 145 cards including 15 new exclusive cards for each champion, 124 relics and new treasure artwork, relic merchants and Sanctum companion resurrection. Existing saves remain compatible. The portable ZIP is also available."
+          if ! gh release view v0.8.0 >/dev/null 2>&1; then
+            gh release create v0.8.0 release/Duskbound.exe release/Duskbound-v0.8.0.zip release/SHA256SUMS.txt --target "$GITHUB_SHA" --title "Duskbound v0.8.0 — Legion of Ruin" --notes "Download Duskbound.exe and double-click it to open the game in your default browser. All game assets are bundled; Python, Ollama and internet access are not required. Keep the launcher window open while playing. Unsigned Windows x64 executable; checksum included. New: 200 cards (55 new universal discoveries), 38 enemies, escalating act difficulty, summoned minions, sweeping boss attacks and 6 new battle sprites. 124 relics and companion resurrection are retained. Existing saves remain compatible. The portable ZIP is also available."
           else
             echo "Release already exists; new builds are available as workflow artifacts."
           fi

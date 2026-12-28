@@ -232,7 +232,17 @@ function renderCard(c,onClick,preview=false){
   const live=run?.phase==="battle"&&typeof c!=="string"&&onClick&&!preview,bonus=live&&k==="damage"?(run.battle.might||0):0,amount=Math.max(0,data.effects[k]+(bonus||0)-(live&&k==="damage"?(run.battle.chill||0):0));
   effects.append(effectBadge(k,amount,"effect",true,label+" "+amount+(bonus?" (includes "+bonus+" bonus)":"")+(data.effects.all&&["damage","poison","burn","weak","vulnerable","mark","chill"].includes(k)?" · all enemies":"")));
  }n.append(effects);
- if(preview)n.append(el("p","card-text",data.text));const kind=D.targetKind(c);const target=el("span","card-type target-"+kind);target.append(el("span","target-symbol",kind==="enemy"?"◎":kind==="party"?"✚":"◇"),el("span","",kind==="enemy"?(data.effects.all?"ALL FOES":"ENEMY"):kind==="party"?"PARTY":"SELF"));n.append(target);return n;
+ if(data.wild){
+  n.classList.add("wild-card");const e=data.effects,shorts=[
+   e.hits&&"×"+e.hits+" hits",e.pierce&&"Pierce",e.execute&&"Finish ≤"+e.execute+"%",e.harvest&&"Harvest ×"+e.harvest,
+   e.growth&&"Grow +"+e.growth,e.guardStrike&&"Guard ×"+e.guardStrike,e.perHand&&"+"+e.perHand+"/hand",e.perDiscard&&"+"+e.perDiscard+"/discard",
+   e.perFoe&&"+"+e.perFoe+"/foe",e.perMissing&&"+"+e.perMissing+"/10 wounds",e.gold&&"+"+e.gold+" ◈",e.loseGold&&"−"+e.loseGold+" ◈",
+   e.redraw&&"Redraw "+e.redraw,e.bankEnergy&&((e.bankEnergy>0?"+":"")+e.bankEnergy+"ϟ next"),e.bankGuard&&"+"+e.bankGuard+" guard next",
+   e.spendEnergy&&"+"+e.spendEnergy+"/ϟ spent",e.retain&&"Retain",e.exhaust&&"Exhaust"
+  ].filter(Boolean);
+  for(const label of shorts){const badge=el("span","wild-key",label);badge.dataset.tip=data.text;effects.append(badge);}
+  n.dataset.tip=data.text;
+ }if(preview)n.append(el("p","card-text",data.text));const kind=D.targetKind(c);const target=el("span","card-type target-"+kind);target.append(el("span","target-symbol",kind==="enemy"?"◎":kind==="party"?"✚":"◇"),el("span","",kind==="enemy"?(data.effects.all?"ALL FOES":"ENEMY"):kind==="party"?"PARTY":"SELF"));n.append(target);return n;
 }
 function clearDrag(){
  if(!drag)return;drag.ghost?.remove();drag.tether?.remove();drag.card?.classList.remove("drag-source");document.querySelectorAll(".drop-valid,.drop-hot").forEach(n=>n.classList.remove("drop-valid","drop-hot"));document.body.classList.remove("card-dragging");drag=null;
@@ -273,7 +283,7 @@ function animateFx(f){
  const source=elementFor(f.source),target=elementFor(f.target),attack=["strike","enemyAttack","spell","damage","poison","burn"].includes(f.kind),body=source?.querySelector(".combat-sprite");
  const kindIcon={strike:"damage",enemyAttack:"damage",spell:"damage",damage:"damage",poison:"poison",burn:"burn",guard:"block",heal:"heal",buff:"might",venom:"poison",scorch:"burn",frailty:"weak",fallen:"damage",mark:"mark",chill:"chill",vulnerable:"vulnerable",regen:"regen",thorns:"thorns",aegis:"aegis"}[f.kind]||"might";
  const cue=document.querySelector(".action-cue");if(cue){cue.replaceChildren(effectBadge(kindIcon,f.amount,"action-badge"),el("span","action-source",D.displayName(run,f.source)+" → "+D.displayName(run,f.target)));cue.classList.add("shown");}
- S.play(f.kind);
+ S.play(({summon:"buff",charge:"buff",drain:"buff"})[f.kind]||f.kind);
  if(body&&source!==target){body.classList.remove("action-lunge","action-cast");void body.offsetWidth;body.classList.add(f.kind==="spell"||!attack?"action-cast":"action-lunge");body.style.setProperty("--lunge",f.source.startsWith("e")?"-1":"1");setTimeout(()=>body.classList.remove("action-lunge","action-cast"),410);}
  if(target){const cls=attack?"hit-effect":"buff-effect";target.classList.remove("hit-effect","buff-effect");void target.offsetWidth;target.classList.add(cls);const spark=el("span","impact-ring "+f.kind);const amount=f.kind==="fallen"?"Fallen":attack?"−"+f.amount:f.kind==="heal"?"+"+f.amount:String(f.amount),floating=el("span","floating-effect "+kindIcon);floating.append(el("span","floating-icon",effectInfo[kindIcon]?.[0]||"✧"),el("strong","",amount));target.append(spark,floating);setTimeout(()=>{target.classList.remove(cls);spark.remove();target.querySelectorAll(".floating-effect").forEach(x=>x.remove());},550);}
 }
@@ -303,14 +313,14 @@ function healthReadout(hp,max,guard,kind=""){
  n.append(bar,line);return n;
 }
 function intentionBadge(kind,amount,target,extra=""){
- const meta={guard:["⛨","Guard"],heal:["♥","Heal"],expose:["◈","Expose"],chill:["❄","Chill"],aegis:["⬡","Aegis"],thorn:["✹","Thorns"]}[kind]||["⚔","Attack"];
+ const meta={guard:["⛨","Guard"],heal:["♥","Heal"],expose:["◈","Expose"],chill:["❄","Chill"],aegis:["⬡","Aegis"],thorn:["✹","Thorns"],summon:["☄","Summon"],rally:["✦","Rally"],sweep:["⚔","Sweep"],drain:["ϟ","Aether tax"],charge:["◴","Wind-up"]}[kind]||["⚔","Attack"];
  const n=el("div","intent "+kind),symbol=el("span","intent-symbol",meta[0]),copy=el("span","intent-copy"),line=el("span","intent-line");line.append(el("strong","intent-value",String(amount)),el("span","intent-label",meta[1]));copy.append(line,el("span","intent-target",target));if(extra)copy.append(el("span","intent-extra",extra));n.append(symbol,copy);
  n.title=meta[1]+" "+amount+" · "+target+(extra?" · "+extra:"");n.dataset.tip=n.title;n.setAttribute("aria-label",n.title);return n;
 }
 function enemyIntent(e){
- const [kind,power]=D.intent(e),targetId=D.intentTarget(run,e),targetName=D.displayName(run,targetId),defender=targetId==="hero"?run.battle:run.allies.find(a=>a.uid===targetId),amount=kind==="attack"?D.attackPower(e,defender,power):power;
- const self=["guard","heal","aegis","thorn"].includes(kind),extra=D.enraged(e)?"ENRAGED":kind==="attack"&&defender?.aegis>0?"Aegis negates":kind==="attack"&&(e.weak||e.chill)?"Reduced":"";
- return intentionBadge(kind,amount,self?"Self":"→ "+targetName,extra);
+ const [kind,power]=D.intent(e),targetId=D.intentTarget(run,e),targetName=D.displayName(run,targetId),defender=targetId==="hero"?run.battle:run.allies.find(a=>a.uid===targetId),amount=kind==="attack"?D.attackPower(e,defender,power):kind==="sweep"?D.attackPower(e,run.battle,power):kind==="summon"?Math.min(power,Math.max(0,6-run.battle.enemies.filter(x=>x.hp>0).length)):power;
+ const self=["guard","heal","aegis","thorn","charge"].includes(kind),extra=D.enraged(e)?"ENRAGED":kind==="attack"&&defender?.aegis>0?"Aegis negates":kind==="attack"&&(e.weak||e.chill)?"Reduced":"";
+ return intentionBadge(kind,amount,kind==="sweep"?"ALL PARTY":kind==="summon"?"Reinforcements":kind==="rally"?"Other foes":kind==="drain"?"Next turn":kind==="charge"?"Sweep soon":self?"Self":"→ "+targetName,extra);
 }
 function companionIntent(a){
  const plan=D.allyIntent(run,a);if(!plan)return el("div","intent defeated","Fallen");
@@ -319,7 +329,7 @@ function companionIntent(a){
 function renderBattle(){
  app.className="battle-screen";const b=run.battle,h=D.hero(run);
  const intro=el("div","battle-top");const cue=el("div","action-cue");cue.setAttribute("aria-live","polite");const top=el("div","battle-topline");top.append(el("div","eyebrow","ACT "+romans[run.act]+" · "+D.TYPES[run.room.type].name.toUpperCase()+" "+(run.floor+1)),cue,el("div","round","ROUND "+b.turn+" · YOUR MOVE"));const loadout=el("div","battle-loadout");loadout.append(potionBelt(),relicRail());intro.append(top,loadout);app.append(intro);
- const arena=el("section","arena"),party=el("div","party-group");party.style.setProperty("--party-count",1+run.allies.length);arena.dataset.party=String(1+run.allies.length);arena.dataset.foes=String(b.enemies.length);
+ const arena=el("section","arena"),party=el("div","party-group");party.style.setProperty("--party-count",1+run.allies.length);arena.dataset.party=String(1+run.allies.length);arena.dataset.foes=String(b.enemies.length);if(b.enemies.length>=4)arena.classList.add("swarm-arena");
  const player=el("div","combatant player");player.style.setProperty("--hero",h.color);player.dataset.dropTarget="hero";player.dataset.unit="hero";player.setAttribute("aria-label",h.name+" · party target");
  const plabel=el("div","fighter-label");plabel.append(el("h2","",h.name));player.append(sprite(h.art,"player-art"),plabel);
  player.append(healthReadout(run.hp,run.maxHp,b.block),unitStatuses({might:b.might,thorns:b.thorns,aegis:b.aegis,regen:b.regen,chill:b.chill,vulnerable:b.vulnerable,mark:b.mark}));party.append(player);
@@ -331,13 +341,13 @@ function renderBattle(){
  const center=el("div","arena-center");arena.append(center);
  const foes=el("div","foe-group");
  for(const e of b.enemies){
-  const dead=e.hp===0;const f=button("","combatant enemy"+(e.uid===b.target?" targeted":"")+(dead?" slain":""),()=>{if(!animating&&D.selectTarget(run,e.uid)){S.play("select");save();render()}});f.disabled=dead;f.dataset.unit=e.uid;if(e.rank==="elite")f.classList.add("elite-foe");if(e.rank==="boss"){f.classList.add("regent-foe");if(D.enraged(e))f.classList.add("enraged-foe");}if(!dead)f.dataset.dropTarget=e.uid;f.setAttribute("aria-pressed",String(e.uid===b.target));f.setAttribute("aria-label",e.name+" "+e.hp+" HP");
+  const dead=e.hp===0;const f=button("","combatant enemy"+(e.uid===b.target?" targeted":"")+(dead?" slain":""),()=>{if(!animating&&D.selectTarget(run,e.uid)){S.play("select");save();render()}});f.disabled=dead;f.dataset.unit=e.uid;if(e.rank==="minion")f.classList.add("minion-foe");if(e.rank==="elite")f.classList.add("elite-foe");if(e.rank==="boss"){f.classList.add("regent-foe");if(D.enraged(e))f.classList.add("enraged-foe");}if(!dead)f.dataset.dropTarget=e.uid;f.setAttribute("aria-pressed",String(e.uid===b.target));f.setAttribute("aria-label",e.name+" "+e.hp+" HP");if(e.desc)f.title=e.desc;
   const intent=dead?el("div","intent defeated","Defeated"):enemyIntent(e);
   f.append(intent,sprite(e.art,"enemy-art"),el("h2","",e.name));
-  f.append(healthReadout(e.hp,e.maxHp,e.block,"enemy-health"),unitStatuses({poison:e.poison,burn:e.burn,weak:e.weak,vulnerable:e.vulnerable,mark:e.mark,chill:e.chill,thorns:e.thorns,aegis:e.aegis}));if(e.uid===b.target&&!dead)f.append(el("span","target-caption","◎"));foes.append(f);
+  f.append(healthReadout(e.hp,e.maxHp,e.block,"enemy-health"),unitStatuses({poison:e.poison,burn:e.burn,weak:e.weak,vulnerable:e.vulnerable,mark:e.mark,chill:e.chill,thorns:e.thorns,aegis:e.aegis,might:e.rally}));if(e.uid===b.target&&!dead)f.append(el("span","target-caption","◎"));foes.append(f);
  }
  arena.append(foes);app.append(arena);
- const shelf=el("section","battle-shelf"),tools=el("div","combat-tools"),aether=el("div","aether");aether.append(el("div","aether-orb",b.energy+"/"+D.energyCapacity(run)),el("div","", "AETHER"));const counts=el("div","pile-counts");counts.append(button("▤ "+b.draw.length,"pile",()=>{openPile("Draw pile",b.draw)}),button("▱ "+b.discard.length,"pile",()=>{openPile("Discard pile",b.discard)}));tools.append(aether,counts);shelf.append(tools);
+ const shelf=el("section","battle-shelf"),tools=el("div","combat-tools"),aether=el("div","aether");aether.append(el("div","aether-orb",b.energy+"/"+D.energyCapacity(run)),el("div","", "AETHER"));const counts=el("div","pile-counts");counts.append(button("▤ "+b.draw.length,"pile",()=>{openPile("Draw pile",b.draw)}),button("▱ "+b.discard.length,"pile",()=>{openPile("Discard pile",b.discard)}));if(b.exhaust?.length)counts.append(button("✕ "+b.exhaust.length,"pile",()=>openPile("Exhausted this battle",b.exhaust)));tools.append(aether,counts);shelf.append(tools);
  const hand=el("div","hand");hand.style.setProperty("--hand-count",Math.max(1,b.hand.length));
  b.hand.forEach((c,i)=>{const card=renderCard(c,()=>{});card.classList.add("hand-card");const title=card.querySelector("h3");card.insertBefore(title,card.querySelector(".card-art"));card.disabled=D.cardData(c).cost>b.energy||animating;card.dataset.cardUid=c.uid;card.dataset.targetKind=D.targetKind(c);card.addEventListener("pointerdown",e=>initiateDrag(e,card,c));card.addEventListener("pointermove",moveDrag);card.addEventListener("pointerup",e=>finishDrag(e));card.addEventListener("pointercancel",e=>finishDrag(e,true));
  const slot=el("div","hand-slot");const offset=(i-(b.hand.length-1)/2)*Math.min(1,5/b.hand.length);slot.style.setProperty("--fan-r",(offset*3.1)+"deg");slot.style.setProperty("--fan-y",(Math.abs(offset)*Math.abs(offset)*1.5)+"px");slot.append(card);hand.append(slot);});

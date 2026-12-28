@@ -635,3 +635,29 @@ body[data-phase=battle] .topbar{background:linear-gradient(90deg,#172c34f2,#1323
  .market-art{grid-row:1;grid-column:1;width:47px;height:47px}.market-copy strong{font-size:11px;line-height:1.1}.market-copy small{font-size:9px;line-height:1.1}.market-price{grid-column:1;font-size:10px;justify-self:center}
  .reward-relic-art{width:28px;height:28px}.reward-relic{font-size:10px}
 }
+
+/* Invasion: compact multi-enemy formations and mechanically rich cards. */
+.wild-key{display:inline-flex;align-items:center;font-size:clamp(8px,.72vw,12px);line-height:1.15;padding:2px 4px;color:#ffe4a8;background:#2c242b;border:1px solid #a0886266;border-radius:4px;white-space:nowrap;max-width:100%}
+.wild-card .card-effects{gap:2px;max-width:100%;flex-wrap:wrap;justify-content:center}
+.wild-card .card-rarity{color:#f3cb93}
+.intent.summon .intent-symbol,.intent.rally .intent-symbol{color:#b4ed9e}
+.intent.sweep .intent-symbol,.intent.charge .intent-symbol{color:#ffb06e}
+.intent.drain .intent-symbol{color:#d5b9ff}
+.battle-screen .arena.swarm-arena .foe-group{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));grid-template-rows:repeat(2,minmax(0,1fr));align-items:stretch;gap:2px;width:100%;min-height:0}
+.battle-screen .arena.swarm-arena .combatant.enemy{height:100%;width:100%;min-width:0;max-width:100%;gap:1px;grid-template-rows:auto minmax(0,1fr) auto auto auto}
+.battle-screen .arena.swarm-arena .combatant h2{font-size:clamp(9px,.9vw,13px)!important;line-height:1.05;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.battle-screen .arena.swarm-arena .intent{min-height:18px;padding:0!important;gap:2px}
+.battle-screen .arena.swarm-arena .intent-symbol{font-size:clamp(12px,1.5vw,19px)}
+.battle-screen .arena.swarm-arena .intent-value{font-size:12px}
+.battle-screen .arena.swarm-arena .intent-target,.battle-screen .arena.swarm-arena .intent-extra{font-size:8px}
+.battle-screen .arena.swarm-arena .combat-sprite{max-height:100%;min-height:0;object-fit:contain}
+.battle-screen .arena.swarm-arena .minion-foe .combat-sprite{scale:.85;transform-origin:bottom center}
+.battle-screen .arena.swarm-arena .minion-foe .statuses{min-height:8px}
+@media(max-width:720px) and (orientation:portrait){
+ .battle-screen .arena.swarm-arena .foe-group{grid-template-columns:repeat(6,minmax(0,1fr));grid-template-rows:minmax(0,1fr);gap:0}
+ .battle-screen .arena.swarm-arena .intent-label,.battle-screen .arena.swarm-arena .intent-target,.battle-screen .arena.swarm-arena .intent-extra{display:none}
+ .battle-screen .arena.swarm-arena .intent-symbol{font-size:11px}.battle-screen .arena.swarm-arena .intent-value{font-size:10px}
+ .battle-screen .arena.swarm-arena .combatant h2{font-size:7px!important}
+ .battle-screen .arena.swarm-arena .health-text{font-size:8px}
+ .wild-key{font-size:7px;padding:1px 2px}
+}

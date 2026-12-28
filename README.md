@@ -1,6 +1,6 @@
 # Duskbound: Citadel of Embers
 
-**v0.7.0 — Treasury of Souls**
+**v0.8.0 — Legion of Ruin**
 
 An original single-player fantasy roguelike deckbuilder built in HTML, CSS and JavaScript. No server, dependency installation, account, LLM or network connection is required to play.
 
@@ -15,7 +15,8 @@ An original single-player fantasy roguelike deckbuilder built in HTML, CSS and J
 ## Campaign
 
 - Six playable champions: Vela the Brasswarden, Orren the Glass Oracle, Nymm the Thornspeaker, Irix the Moth Saint, Brann the Iron Kiln and Selka the Red Apothecary. Each has a 13-card starting deck, unique playstyle and signature passive.
-- 145 original cards, including 90 champion-exclusive additions and 33 different foes: 17 ordinary enemies, 11 elite monsters, and five Regents. A seeded encounter bag rotates ordinary lead monsters without repeats until the roster is exhausted. Regents enrage below half HP.
+- 200 original cards, including 90 champion-exclusive additions and 38 different foes: 17 ordinary enemies, 14 elite monsters, five Regents and two summoned minions. A seeded encounter bag rotates ordinary lead monsters without repeats until the roster is exhausted. Regents enrage below half HP.
+- 55 new universal cards: Aether debt, retained cards, exhaust, scaling multihits, Guard conversion, status harvest, execution, piercing, gold gambles and more. The Rat Duchess begins with five rats; the Bellfounder and Furnace Sovereign summon Kilnlings, the Bone Conductor taxes next-turn Aether, and the Ten-Metre King swings across the entire party. Act HP multipliers: 1.00/1.10/1.20/1.32/1.45; attack multipliers: 1.00/1.08/1.16/1.25/1.35, on top of the original base stats and floor scale.
 - Five distinct acts with sixteen stages each (80 route chambers in a full expedition), three opening chambers per act, irregular branching routes and a unique Regent at each summit. Each numeric or text seed reproduces map topology, events, encounters and rewards for the same decisions. Leave the seed empty for a new randomized run or use the reroll button.
 - Eight room types: Chamber, Event, Elite, Sanctum, Bazaar, Relic Vault, Eclipse Loom and Regent. One unique rare chamber appears on each map, with a different thematic event in each act. Thirty act-specific branching events with costs, outcomes and seeded risks. Acquired cards and relics are shown in dismissible, saved item reveals.
 - Start alone. Two companion contracts drawn independently from 12 objectives and revealed only after beginning the expedition; earn up to two of four original companions by completing them. Track progress on the map or in Contracts. Each contract has two demanding objectives, both of which must be fulfilled; earned companions join at the beginning of the next battle, never during the current one. Living companions retain their exact health between fights and can be healed by cards or Sanctums. If a companion falls, it remains unavailable until you choose Rekindle at a Sanctum, reviving it at half maximum HP.
