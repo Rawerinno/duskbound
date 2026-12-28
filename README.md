@@ -1,6 +1,6 @@
 # Duskbound: Citadel of Embers
 
-**v0.6.0 — Alchemy & Arena**
+**v0.6.1 — Unified Damage**
 
 An original single-player fantasy roguelike deckbuilder built in HTML, CSS and JavaScript. No server, dependency installation, account, LLM or network connection is required to play.
 
@@ -23,6 +23,7 @@ An original single-player fantasy roguelike deckbuilder built in HTML, CSS and J
 - Cinematic shared battlefield with animated independently moving sprites, card trails/impact effects, action sounds, companion action previews, blue Guard-protected HP bars and explanations when hovering statuses. Short, dry, level-matched sound effects are bundled locally; no fanfare or stacking. Toggle sound using the musical-note button or adjust volume in the field guide. No online requests or soundtrack required.
 - Alchemy: three persistent slots, eight original illustrated potions, 35% drop chance in normal chambers, 65% after elites and guaranteed after non-final Regents. Drops fill an empty slot automatically or allow replacement from a full belt. Click a potion in the belt to choose a legal target or discard it; potions cost no Aether.
 - Cinematic arena HUD: focused enemy intent glyphs, fanned on-screen hand, card lift on hover, curved targeting trail, and integrated Aether and relic indicators. Mobile uses a compact card grid.
+- Unified damage: all direct attacks use Might, Guard, Aegis, Frailty, and Chill consistently. Focus and the separate spell-damage/Hex attack system are removed; existing magic-themed card artwork, Venom, Scorch, and other status effects remain. Old Focus is migrated into Might using the greater of the two previous values.
 - Local save/resume. Starting a new expedition replaces the previous save only after confirmation.
 
 ## Controls

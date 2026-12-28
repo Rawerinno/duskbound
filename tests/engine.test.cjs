@@ -27,8 +27,8 @@ test("strict explicit targets, damage, guard, end turn, action trace",()=>{
  assert.equal(D.play(s,101,"hero"),true);assert.equal(b.block,11);assert.equal(b.energy,1);
  assert.equal(D.play(s,102,e.uid),false);assert.equal(D.selectTarget(s,"bogus"),false);assert.equal(D.endTurn(s),true);assert.equal(b.turn,2);assert.equal(b.energy,3);assert.ok(b.hand.length<=5);assert.ok(b.fx.length);
 });
-test("hero passives, poison and focus correctly applied",()=>{
- for(const h of D.HEROES){const s=start(h.id,1),b=s.battle;assert.equal(b.block,h.bonus.block||0);assert.equal(b.energy,3+(h.bonus.energy||0));assert.equal(b.focus,h.bonus.focus||0);assert.equal(b.might,h.bonus.might||0);assert.equal(b.enemies[0].poison,h.bonus.poison||0);}
+test("hero passives, poison and unified Might correctly applied",()=>{
+ for(const h of D.HEROES){const s=start(h.id,1),b=s.battle;assert.equal(b.block,h.bonus.block||0);assert.equal(b.energy,3+(h.bonus.energy||0));assert.equal(b.focus,undefined);assert.equal(b.might,h.bonus.might||0);assert.equal(b.enemies[0].poison,h.bonus.poison||0);}
  const s=start("nymm",2),b=s.battle;b.hand=[{id:"briar",uid:100,up:false}];const e=b.enemies[0];assert.equal(D.play(s,100,e.uid),true);assert.equal(e.poison,6);D.endTurn(s);assert.equal(e.poison,5);
 });
 test("combat reward, room routing and boss completion",()=>{
@@ -37,7 +37,7 @@ test("combat reward, room routing and boss completion",()=>{
  s.floor=15;s.phase="map";s.path.push(s.map[14][0].id);assert.ok(D.enter(s,"15-0"));assert.equal(s.battle.enemies[0].id,"monarch");assert.ok(s.battle.enemies[0].maxHp>=160);s.battle.enemies[0].hp=1;s.battle.hand=[{id:"cleave",uid:300,up:false}];D.play(s,300,"e0");assert.equal(s.phase,"regent");assert.equal(s.reward.blessings.length,3);const offer=s.reward.blessings[0];assert.equal(D.chooseRegent(s,"not-a-reward"),false);assert.ok(D.chooseRegent(s,offer));assert.equal(s.phase,"map");assert.equal(s.act,1);assert.equal(s.floor,0);assert.ok(s.relics.includes(offer));
 });
 test("dedicated elite monsters are stronger, unique, and never found in ordinary chambers",()=>{
- const s=start();const e=s.battle.enemies[0],base=D.ENEMIES.find(x=>x.id===e.id);assert.ok(e.maxHp>base.hp);assert.ok(e.pattern[0][1]>base.patterns[0][1]||e.pattern[0][0]==="hex");
+ const s=start();const e=s.battle.enemies[0],base=D.ENEMIES.find(x=>x.id===e.id);assert.ok(e.maxHp>base.hp);assert.ok(e.pattern[0][1]>base.patterns[0][1]);
  const seen=new Set(),normalIds=new Set(D.ENEMIES.map(e=>e.id));assert.equal(D.ELITES.length,3);
  for(let seed=0;seed<100;seed++){const a=D.createRun("vela",seed),node=a.map.flat().find(n=>n.type==="elite");a.floor=node.row;a.path=[a.map[node.row-1].find(n=>n.next.includes(node.id)).id];assert.ok(D.enter(a,node.id));assert.equal(a.battle.enemies.length,1);const elite=a.battle.enemies[0];seen.add(elite.id);assert.ok(!normalIds.has(elite.id));assert.ok(elite.maxHp>D.ELITES.find(n=>n.id===elite.id).hp);assert.ok(elite.art>=16);}
  assert.equal(seen.size,3);
@@ -185,7 +185,7 @@ test("potions use legal explicit targets, persist across fights, and cost no Aet
  assert.equal(D.usePotion(s,0,"e0"),false);assert.equal(D.usePotion(s,-1,"hero"),false);assert.equal(JSON.stringify(s),before);
  assert.deepEqual(D.potionTargets(s,0),["hero",ally.uid]);assert.ok(D.usePotion(s,0,ally.uid));assert.equal(ally.hp,Math.min(ally.maxHp,21));assert.equal(s.potions[0],null);
  assert.ok(D.usePotion(s,1,"hero"));assert.equal(b.block,14+(D.hero(s).bonus.block||0));
- assert.ok(D.usePotion(s,2,ally.uid));assert.equal(ally.might,3);assert.equal(ally.focus,2);assert.equal(b.energy,3);
+ assert.ok(D.usePotion(s,2,ally.uid));assert.equal(ally.might,3);assert.equal(ally.focus,undefined);assert.equal(b.energy,3);
  s.potions=["aether","serpent","frost"];const hand=b.hand.length;assert.ok(D.usePotion(s,0,"hero"));assert.equal(b.energy,5);assert.equal(b.hand.length,hand+1);
  assert.ok(D.usePotion(s,1,"e0"));assert.equal(b.enemies[0].poison,9);
  assert.ok(D.usePotion(s,2,"e0"));assert.equal(b.enemies[0].chill,8);assert.equal(b.enemies[0].weak,2);
@@ -206,4 +206,31 @@ test("full belt offers a one-time replacement; declining doesn't change carried 
 test("0.5.0 save migration preserves later act, current battle, map and relics with new empty belt",()=>{
  const s=start();s.version="0.5.0";s.act=2;s.regentsDefeated=D.ACTS.slice(0,2).map(a=>a.regent.id);s.relics=["embercrown","mireheart"];delete s.potions;delete s.potionRng;
  const prior=structuredClone(s),m=D.migrateSave(s);assert.equal(m.version,D.VERSION);assert.equal(m.act,2);assert.deepEqual(m.battle,prior.battle);assert.deepEqual(m.relics,prior.relics);assert.deepEqual(m.map,prior.map);assert.deepEqual(m.potions,[null,null,null]);
+});
+
+test("every direct card attack shares Might, Guard and Aegis; no separate spell class or Focus",()=>{
+ assert.ok(Object.values(D.CARDS).every(c=>c.type!=="Spell"&&c.effects.focus===undefined&&!/\bFocus\b/.test(c.text)));
+ assert.ok(Object.values(D.POTIONS).every(p=>p.effects.focus===undefined));
+ assert.ok(D.RELICS.every(r=>r.kind!=="focus"&&r.kind!=="dualPower"&&!/\bFocus\b/.test(r.text)));
+ assert.ok(D.ALL_ENEMIES.every(e=>[...e.patterns,...(e.frenzy||[])].every(([kind])=>kind!=="hex")));
+ const s=start("orren",7),b=s.battle,e=b.enemies[0];b.energy=8;b.might=4;e.hp=e.maxHp=100;e.block=3;
+ b.hand=[{id:"cleave",uid:801},{id:"flare",uid:802},{id:"prism",uid:803},{id:"resonance",uid:804}];
+ assert.equal(D.CARDS.flare.type,"Strike");assert.equal(D.CARDS.resonance.type,"Skill");
+ assert.ok(D.play(s,801,e.uid));assert.equal(e.hp,92);assert.equal(e.block,0);
+ assert.ok(D.play(s,802,e.uid));assert.equal(e.hp,83);assert.equal(e.burn,2);
+ e.aegis=1;assert.ok(D.play(s,803,e.uid));assert.equal(e.hp,83);assert.equal(e.aegis,0);assert.equal(b.might,5);
+ assert.ok(D.play(s,804,"hero"));assert.equal(b.might,8);
+});
+test("former magical companions benefit from Might like every other attacker",()=>{
+ const s=D.createRun("vela",42);s.allies=D.makeParty(["moth","fox"]);D.enter(s,"0-0");const b=s.battle,e=b.enemies[0];e.hp=e.maxHp=100;e.pattern=[["guard",1]];
+ for(const a of s.allies)a.might=3;
+ assert.deepEqual(s.allies.map(a=>D.allyIntent(s,a).kind),["strike","strike"]);
+ assert.deepEqual(s.allies.map(a=>D.allyIntent(s,a).amount),[8,9]);
+ D.endTurn(s);assert.equal(e.hp,83);
+});
+test("legacy Focus and Hex migrate without losing equipment, health or current encounter",()=>{
+ const s=start("orren",18);s.version="0.6.0";s.battle.might=2;s.battle.focus=6;s.battle.enemies[0].pattern=[["hex",7]];s.battle.enemies[0].frenzy=[["hex",9]];s.allies=D.makeParty(["moth"]);s.allies[0].focus=4;s.allies[0].might=1;s.potions=["aether",null,"crimson"];s.relics=["mirror","talisman"];
+ const prior=structuredClone(s),m=D.migrateSave(s);assert.equal(m.version,D.VERSION);assert.equal(m.battle.might,6);assert.equal(m.battle.focus,undefined);assert.equal(m.allies[0].might,4);assert.equal(m.allies[0].focus,undefined);assert.deepEqual(m.potions,prior.potions);assert.deepEqual(m.relics,prior.relics);assert.deepEqual(m.deck,prior.deck);assert.equal(m.battle.enemies[0].hp,prior.battle.enemies[0].hp);assert.deepEqual(m.battle.enemies[0].pattern,[["attack",12]]);assert.deepEqual(m.battle.enemies[0].frenzy,[["attack",14]]);
+ const b=m.battle,e=b.enemies[0];m.allies=[];e.hp=e.maxHp=100;b.block=40;const hp=m.hp;D.endTurn(m);assert.equal(m.hp,hp);
+ b.aegis=1;b.block=0;D.endTurn(m);assert.equal(m.hp,hp);assert.equal(b.aegis,0);assert.deepEqual(m,D.migrateSave(structuredClone(m)));
 });
