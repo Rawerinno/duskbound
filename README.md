@@ -1,12 +1,16 @@
 # Duskbound: Citadel of Embers
 
-**v0.1.0 — First playable prototype**
+**v0.1.1 — One-click Windows launcher**
 
 An original single-player fantasy roguelike deckbuilder built in HTML, CSS and JavaScript. No server, dependency installation, account, LLM or network connection is required to play.
 
 ## Play
 
-Download the latest release ZIP, extract it, and open `index.html` in a modern browser. Alternatively, clone this repository and open `index.html`. If your browser restricts local storage on local files, serve the repository with `python -m http.server 8080` and open http://localhost:8080.
+**Windows (recommended):** Download `Duskbound.exe` from the latest GitHub release and double-click it. Your default browser opens automatically at http://127.0.0.1:8769. The executable contains all game files and Python; no installation, internet, or Ollama is required. Keep its small console window open while playing; close it to stop. If Windows SmartScreen displays an unsigned-app warning, verify the release checksums and publisher/source before deciding whether to run it.
+
+Your run is stored in the browser's local storage at the fixed launcher address. Use the same browser/profile and address on future launches. Saves made in the previous ZIP's `file://` page are not automatically transferred to the local-server address. The game rules and save format are unchanged.
+
+**Portable alternative:** Download the release ZIP, extract it, and open `index.html`. Alternatively clone the repository. Use `python launch.py` from the source directory to launch the same local game if you have Python installed.
 
 ## Game features
 
@@ -28,6 +32,7 @@ Choose a champion and begin an expedition. Select a connected chamber. During co
 node --test tests/engine.test.cjs
 node --check app.js
 node --check game.js
+python -m unittest discover -s tests -p 'test_*.py'
 ```
 
 The browser smoke test uses Playwright; install it and Chromium if you want to run the test locally.

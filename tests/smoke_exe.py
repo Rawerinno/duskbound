@@ -1,0 +1,49 @@
+"""Launch the actual packaged Windows executable and verify HTTP payloads and reuse."""
+import json
+from pathlib import Path
+import subprocess
+import sys
+import tempfile
+import time
+import urllib.request
+
+exe = Path(sys.argv[1]).resolve()
+with tempfile.TemporaryDirectory() as tmp:
+    directory = Path(tmp)
+    commands = [str(exe), "--no-browser", "--port", "0", "--data-dir", tmp]
+    p = subprocess.Popen(commands, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True)
+    try:
+        deadline = time.monotonic() + 40
+        info = None
+        while time.monotonic() < deadline:
+            if p.poll() is not None:
+                raise RuntimeError(f"Launcher exited early: {p.communicate()[0]}")
+            try:
+                info = json.loads((directory / "launcher.json").read_text())
+                url = f"http://127.0.0.1:{info['port']}"
+                with urllib.request.urlopen(url + "/api/launcher-health", timeout=2) as r:
+                    health = json.load(r)
+                assert health["app"] == "duskbound" and health["token"] == info["token"]
+                assert health["version"] == "0.1.1"
+                break
+            except (OSError, ValueError, KeyError):
+                time.sleep(.2)
+        else:
+            raise RuntimeError("Bundled launcher did not start.")
+        for path, text in [("/", b"DUSKBOUND"), ("/game.js", b"createRun"), ("/app.js", b"renderSelect"), ("/art.js", b"data:image/webp"), ("/style.css", b"champion-stage")]:
+            with urllib.request.urlopen(url + path, timeout=3) as r:
+                body = r.read()
+                assert r.status == 200 and text in body, path
+        result = subprocess.run(commands, capture_output=True, text=True, timeout=40)
+        assert result.returncode == 0 and "already running" in result.stdout, result
+        print("Packaged executable served all game assets and reused its running instance.")
+    finally:
+        if sys.platform == "win32":
+            subprocess.run(["taskkill", "/F", "/T", "/PID", str(p.pid)], capture_output=True)
+        else:
+            p.terminate()
+        try:
+            p.wait(timeout=10)
+        except subprocess.TimeoutExpired:
+            p.kill()
+            p.wait()

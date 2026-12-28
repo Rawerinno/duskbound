@@ -13,8 +13,12 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: '22'
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
       - run: node --test tests/engine.test.cjs
       - run: node --check app.js && node --check game.js
+      - run: python -m unittest discover -s tests -p 'test_*.py'
       - run: npm install --no-save --package-lock=false playwright@1.51.1
       - run: npx playwright install --with-deps chromium
       - run: node tests/browser.cjs
@@ -23,30 +27,57 @@ jobs:
         with:
           name: gameplay-screenshots
           path: test-artifacts/
+  windows:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+          architecture: x64
+      - run: python -m pip install pyinstaller==6.12.0
+      - run: python -m unittest discover -s tests -p 'test_*.py'
+      - name: Build standalone Windows x64 launcher
+        run: >
+          python -m PyInstaller --noconfirm --clean --onefile --console
+          --name Duskbound
+          --add-data "index.html;." --add-data "style.css;."
+          --add-data "art.js;." --add-data "game.js;." --add-data "app.js;."
+          launch.py
+      - name: Smoke test packaged executable
+        run: python tests/smoke_exe.py dist/Duskbound.exe
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Duskbound-windows-x64
+          path: dist/Duskbound.exe
+          if-no-files-found: error
   release:
     if: github.event_name == 'push' && github.ref == 'refs/heads/main'
-    needs: test
+    needs: [test, windows]
     runs-on: ubuntu-24.04
     permissions:
       contents: write
     steps:
       - uses: actions/checkout@v4
-      - name: Package offline game
+      - uses: actions/download-artifact@v4
+        with:
+          name: Duskbound-windows-x64
+          path: release
+      - name: Package offline game and checksum
         run: |
-          zip -9 Duskbound-v0.1.0.zip index.html style.css art.js game.js app.js README.md
-          sha256sum Duskbound-v0.1.0.zip > SHA256SUMS.txt
+          zip -9 release/Duskbound-v0.1.1.zip index.html style.css art.js game.js app.js README.md
+          cd release
+          sha256sum Duskbound.exe Duskbound-v0.1.1.zip > SHA256SUMS.txt
       - uses: actions/upload-artifact@v4
         with:
-          name: Duskbound-offline
-          path: |
-            Duskbound-v0.1.0.zip
-            SHA256SUMS.txt
-      - name: Publish first playable release
+          name: Duskbound-release-v0.1.1
+          path: release/
+      - name: Publish one-click Windows release
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          if ! gh release view v0.1.0 >/dev/null 2>&1; then
-            gh release create v0.1.0 Duskbound-v0.1.0.zip SHA256SUMS.txt --target "$GITHUB_SHA" --title "Duskbound v0.1.0 — First playable" --notes "Six champions, 31 original cards, six enemies, an eight-chamber roguelike expedition, animated dark-fantasy visuals and local save/resume. Extract the ZIP and open index.html."
+          if ! gh release view v0.1.1 >/dev/null 2>&1; then
+            gh release create v0.1.1 release/Duskbound.exe release/Duskbound-v0.1.1.zip release/SHA256SUMS.txt --target "$GITHUB_SHA" --title "Duskbound v0.1.1 — One-click Windows launcher" --notes "Download Duskbound.exe and double-click it to open the game in your default browser. All game assets are bundled; Python, Ollama and internet access are not required. Keep the launcher window open while playing. Unsigned Windows x64 executable; checksum included. The portable ZIP is still available."
           else
             echo "Release already exists; new builds are available as workflow artifacts."
           fi

@@ -3,3 +3,7 @@ test-artifacts/
 tmpart/
 *.zip
 SHA256SUMS.txt
+__pycache__/
+build/
+dist/
+*.spec
