@@ -595,3 +595,17 @@ body[data-phase=battle] .topbar{background:linear-gradient(90deg,#172c34f2,#1323
 @media(max-width:720px) and (orientation:portrait){
  .battle-screen .hand:is([style*="--hand-count: 1;"],[style*="--hand-count: 2;"],[style*="--hand-count: 3;"],[style*="--hand-count: 4;"],[style*="--hand-count: 5;"]){grid-template-rows:minmax(0,1fr)}
 }
+
+/* Keep lifted cards clear of the vital/status HUD, even when the previous pointer was over the hand. */
+.potion-slot .empty-vial{filter:grayscale(1) brightness(.53);opacity:.45}
+.potion-odds{font-size:10px;font-weight:750;color:#cce1c4;white-space:nowrap;margin-left:2px;letter-spacing:.02em}
+@media(min-width:721px){
+ .battle-screen .arena{padding-bottom:clamp(35px,6.7vh,54px)}
+ .battle-screen .combatant.player,.battle-screen .party-group:has(.ally:nth-child(2)) .player{height:96%;align-self:end}
+ .battle-screen .combatant.enemy{height:80%}
+ .battle-screen .combatant.elite-foe{height:97%}
+ .battle-screen .combatant.regent-foe{height:100%}
+ .battle-screen .combatant.ally{height:79%}
+ .battle-screen .hand-slot .card:hover:not(:disabled),.battle-screen .hand-slot .card:focus-visible:not(:disabled){transform:translateY(-28px) rotate(0) scale(1.09)}
+}
+@media(max-width:720px) and (orientation:portrait){.potion-odds{font-size:9px;margin-left:1px}}

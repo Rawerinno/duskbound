@@ -43,9 +43,10 @@ function potionBelt(){
  for(let i=0;i<D.POTION_SLOTS;i++){
   const id=run.potions[i],p=D.POTIONS[id],slot=button("","potion-slot"+(p?" filled":" empty"),()=>openPotion(i));
   slot.dataset.slot=i;slot.disabled=!p;slot.dataset.tip=p?p.name+" — "+p.text:"Empty potion slot";slot.setAttribute("aria-label",p?p.name+" · potion slot "+(i+1):"Empty potion slot "+(i+1));
-  if(p){slot.style.setProperty("--potion-color",p.color);slot.append(potionArt(id));}else slot.append(el("span","empty-potion","⚗"));
+  if(p){slot.style.setProperty("--potion-color",p.color);slot.append(potionArt(id));}else slot.append(potionArt("crimson","empty-vial"));
   belt.append(slot);
  }
+ if(run.phase==="battle"&&D.potionChance(run)>0){const odds=el("span","potion-odds",Math.round(D.potionChance(run)*100)+"%");odds.dataset.tip="Chance to discover a potion after winning this encounter.";belt.append(odds);}
  return belt;
 }
 function openPotion(slot){

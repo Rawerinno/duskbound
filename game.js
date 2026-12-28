@@ -429,7 +429,7 @@ function allyAction(s,a){
  if(plan.guard&&a.hp>0){a.block+=plan.guard;fx(s,a.uid,a.uid,"guard",plan.guard);}
  note(s,def.name+" hits "+target.name+" · "+hit);
 }
-function potionChance(s){return POTION_CHANCES[s.room?.type]||0;}
+function potionChance(s){return s.room?.type==="boss"&&s.act===ACTS.length-1?0:POTION_CHANCES[s.room?.type]||0;}
 function potionRandom(s){const state={rng:s.potionRng??seedValue("alchemy:"+s.seed)};const value=rng(state);s.potionRng=state.rng;return value;}
 function rollPotion(s){
  const chance=potionChance(s);
