@@ -1,6 +1,6 @@
 # Duskbound: Citadel of Embers
 
-**v0.2.0 — Party & the Ember Citadel**
+**v0.2.1 — Party & the Ember Citadel**
 
 An original single-player fantasy roguelike deckbuilder built in HTML, CSS and JavaScript. No server, dependency installation, account, LLM or network connection is required to play.
 

@@ -140,3 +140,16 @@ dialog{max-height:calc(100dvh - 26px);overflow:hidden;padding:clamp(10px,2vw,19p
 @media(max-height:580px) and (orientation:portrait){.selection-body{grid-template-rows:minmax(0,.62fr) minmax(0,1.55fr)}.champion-detail .signature-cards{display:none}.champion-detail{grid-template-rows:auto auto auto minmax(25px,1fr) auto}.champion-detail:has(.continue){grid-template-rows:auto auto auto minmax(25px,1fr) auto auto}.champion-title{font-size:12px}.champion-plaque h2{font-size:29px}.help p{font-size:10px}.help h3{font-size:14px}}
 @media(max-height:550px) and (orientation:landscape){.topbar{height:40px}.brand small{display:none}footer{display:none}body{grid-template-rows:auto minmax(0,1fr) 0}.selection-heading h1{font-size:24px}.selection-heading p{display:none}.champion-detail .signature-cards{display:none}.champion-detail{grid-template-rows:auto auto auto minmax(25px,1fr) auto}.champion-detail:has(.continue){grid-template-rows:auto auto auto minmax(25px,1fr) auto auto}.champion-plaque h2{font-size:40px}.hand .card h3{font-size:10px}.wide-map .route-node{max-height:29px;max-width:29px}.wide-map .route-glyph{font-size:16px!important}.battle-screen{grid-template-rows:auto minmax(0,1fr) minmax(115px,40%) auto!important}}
 @media(prefers-reduced-motion:reduce){.combatant .combat-sprite,.floating-effect,.hit-effect .combat-sprite,.buff-effect .combat-sprite{animation:none!important}}
+/* A map portrait is a compact HUD icon, not an arena-sized combat sprite. */
+.map-ally .mini-sprite{width:30px;height:30px;flex-shrink:0;object-fit:contain}
+@media(max-width:720px) and (orientation:portrait){.map-ally .mini-sprite{width:19px;height:19px}}
+.fighter-label{width:100%;min-width:0}.fighter-label h2{max-width:100%}
+@media(max-width:720px) and (orientation:portrait){
+ .arena{grid-template-columns:minmax(0,1fr);grid-template-rows:minmax(0,1fr) minmax(0,1fr);gap:3px;padding:4px}
+ .arena-center{display:none}.foe-group{grid-column:1;grid-row:1;justify-self:center;width:min(100%,260px)}
+ .party-group{grid-column:1;grid-row:2;grid-template-columns:repeat(3,minmax(0,1fr));gap:4px}
+ .combatant.player,.combatant.ally{height:100%;padding:0 2px 3px}
+ .combatant.enemy{height:100%;max-width:220px}
+ .combatant .combat-sprite{object-position:center bottom}
+ .fighter-label h2,.ally-name,.enemy h2{font-size:11px}
+}

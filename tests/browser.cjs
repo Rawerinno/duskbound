@@ -39,9 +39,9 @@ async function drag(page,card,target,valid){
  await page.getByRole("button",{name:"Nymm — The Thornspeaker"}).click();assert.equal(await page.locator(".champion-plaque h2").textContent(),"Nymm");
  await page.evaluate(()=>{Date.now=()=>3});
  await page.getByRole("button",{name:/BEGIN EXPEDITION/}).click();assert.equal(await page.locator(".route-node.reachable").count(),5);assert.equal(await page.locator(".route-node").count(),76);
- await fits(page,".route-node,.map-footer");await page.screenshot({path:path.join(root,"test-artifacts","route-desktop.png")});
+ await fits(page,".route-node,.map-footer");assert.ok((await page.locator(".map-footer").boundingBox()).height<=48,"Map footer must remain compact");await page.screenshot({path:path.join(root,"test-artifacts","route-desktop.png")});
  await page.locator(".route-node.reachable").first().click();await page.locator(".hand .card").first().waitFor();assert.equal(await page.locator(".hand .card").count(),5);assert.equal(await page.locator(".enemy").count(),1);assert.equal(await page.locator(".ally").count(),2);
- assert.equal(await page.locator(".combat-sprite").evaluateAll(nodes=>nodes.every(x=>x.complete&&x.naturalWidth>0)),true);
+ await page.waitForFunction(()=>[...document.querySelectorAll(".combat-sprite")].every(x=>x.complete&&x.naturalWidth>0));
  await fits(page,".combatant,.hand .card,.end-turn,.aether-orb");
  await page.screenshot({path:path.join(root,"test-artifacts","battle-desktop.png")});
  const before=await state(),attack=page.locator(".hand [data-target-kind=enemy]:enabled").first();
