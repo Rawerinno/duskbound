@@ -19,13 +19,17 @@ async function fits(page,selector){
  }
  await page.setViewportSize(sizes[1]);
 }
+async function until(page,predicate,arg){
+ for(let i=0;i<100;i++){if(await page.evaluate(predicate,arg))return;await page.waitForTimeout(100);}
+ throw Error("Condition not reached: "+predicate.toString());
+}
 async function drag(page,card,target,valid){
  const c=await card.boundingBox(),t=await target.boundingBox();assert.ok(c&&t);
  await page.mouse.move(c.x+c.width/2,c.y+c.height/2);await page.mouse.down();
  await page.mouse.move(t.x+t.width/2,t.y+t.height/2,{steps:12});
  await page.locator(".drag-ghost").waitFor();
  assert.equal(await target.evaluate(n=>n.classList.contains("drop-hot")),valid);
- await page.mouse.up();await page.waitForTimeout(350);await page.waitForFunction(()=>!document.body.classList.contains("resolving"));
+ await page.mouse.up();await page.waitForTimeout(350);await until(page,()=>!document.body.classList.contains("resolving"));
  assert.equal(await page.locator(".drag-ghost").count(),0);
 }
 (async()=>{let browser;try{
@@ -41,18 +45,18 @@ async function drag(page,card,target,valid){
  await page.getByRole("button",{name:/BEGIN EXPEDITION/}).click();assert.equal(await page.locator(".route-node.reachable").count(),3);
  const initial=await state();assert.equal(initial.seed,3);assert.equal(initial.allies.length,0);assert.equal(await page.locator(".route-node").count(),initial.map.flat().length);assert.equal(await page.locator(".route-node.loom").count(),1);assert.equal(await page.locator(".quest-card").count(),2);
  const scroll=page.locator(".map-scroll");
- await page.waitForFunction(()=>document.querySelector(".map-scroll").scrollTop>0);
+ await until(page,()=>document.querySelector(".map-scroll").scrollTop>0);
  assert.ok(await scroll.evaluate(n=>n.scrollHeight>n.clientHeight*2));
  assert.ok(await page.evaluate(()=>document.querySelector('[data-floor="0"]').offsetTop-document.querySelector('[data-floor="1"]').offsetTop>=100));
  const bottom=await scroll.evaluate(n=>n.scrollTop);
- await scroll.hover();await page.mouse.wheel(0,-400);await page.waitForFunction(y=>document.querySelector(".map-scroll").scrollTop<y-20,bottom);
- await page.getByRole("button",{name:/Regent$/,exact:false}).first().click();await page.waitForFunction(()=>document.querySelector(".map-scroll").scrollTop<=3);await page.screenshot({path:path.join(root,"test-artifacts","route-summit.png")});
+ await scroll.hover();await page.mouse.wheel(0,-400);await until(page,y=>document.querySelector(".map-scroll").scrollTop<y-20,bottom);
+ await page.getByRole("button",{name:/Regent$/,exact:false}).first().click();await until(page,()=>document.querySelector(".map-scroll").scrollTop<=3);await page.screenshot({path:path.join(root,"test-artifacts","route-summit.png")});
  await fits(page,".map-scroll,.map-navigator,.map-footer");
- await page.getByRole("button",{name:/Current chamber/}).click();await page.waitForFunction(()=>{const n=document.querySelector(".map-scroll"),r=n.getBoundingClientRect();return [...n.querySelectorAll(".route-node.reachable")].every(x=>{const b=x.getBoundingClientRect();return b.top>=r.top&&b.bottom<=r.bottom})});
+ await page.getByRole("button",{name:/Current chamber/}).click();await until(page,()=>{const n=document.querySelector(".map-scroll"),r=n.getBoundingClientRect();return [...n.querySelectorAll(".route-node.reachable")].every(x=>{const b=x.getBoundingClientRect();return b.top>=r.top&&b.bottom<=r.bottom})});
  await page.screenshot({path:path.join(root,"test-artifacts","route-desktop.png")});
  await page.locator("#nav-quests").click();assert.equal(await page.locator("#modal .quest-card").count(),2);await page.locator("#close").click();
  await page.locator(".route-node.reachable").first().click();await page.locator(".hand .card").first().waitFor();assert.equal(await page.getByRole("button",{name:"Log",exact:true}).count(),0);assert.equal(await page.locator(".intent-value").count(),1);assert.equal(await page.locator(".intent-label").count(),1);assert.equal(await page.locator(".intent-target").count(),1);assert.ok(await page.locator(".hand .effect-icon").count()>0);assert.equal(await page.locator(".hand .card").count(),5);assert.equal(await page.locator(".enemy").count(),1);assert.equal(await page.locator(".ally").count(),0);
- await page.waitForFunction(()=>[...document.querySelectorAll(".combat-sprite")].every(x=>x.complete&&x.naturalWidth>0));
+ await until(page,()=>[...document.querySelectorAll(".combat-sprite")].every(x=>x.complete&&x.naturalWidth>0));
  await fits(page,".combatant,.hand .card,.end-turn,.aether-orb");await page.screenshot({path:path.join(root,"test-artifacts","battle-desktop.png")});
  const before=await state(),attack=page.locator(".hand [data-target-kind=enemy]:enabled").first();
  await attack.click();await page.keyboard.press("1");assert.deepEqual(await state(),before,"click and keyboard must not cast");
