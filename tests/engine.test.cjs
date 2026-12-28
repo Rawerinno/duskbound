@@ -6,7 +6,7 @@ test("six champions, 39 cards, solo start and two unique contracts",()=>{
 });
 test("1000 seeds: three opening battles, irregular connected DAG, all room types and only one Loom",()=>{
  let count=new Set(),topology=new Set(),quests=new Set();
- for(let seed=0;seed<1000;seed++){const s=D.createRun("vela",seed);
+ for(let seed=0;seed<1000;seed++){const s=D.createRun("vela",seed,seed^0x9e3779b9);
  assert.equal(s.map[0].length,3);assert.ok(s.map[0].every(n=>n.type==="battle"));assert.equal(s.map.at(-1).length,1);assert.equal(s.map.at(-1)[0].type,"boss");assert.equal(s.map.flat().filter(x=>x.type==="loom").length,1);
  for(const t of Object.keys(D.TYPES))assert.ok(s.map.flat().some(n=>n.type===t),seed+" "+t);
  for(let i=0;i<s.map.length-1;i++){const x=s.map[i],y=s.map[i+1];for(const n of x){assert.ok(n.next.length);assert.equal(new Set(n.next).size,n.next.length);assert.ok(n.next.every(id=>y.some(m=>m.id===id)));assert.ok(n.x>=7&&n.x<=93)}for(const n of y)assert.ok(x.some(m=>m.next.includes(n.id)));}
@@ -15,7 +15,7 @@ test("1000 seeds: three opening battles, irregular connected DAG, all room types
  assert.ok(count.size>15);assert.ok(topology.size>900);assert.ok(quests.size>30);
 });
 test("seed reproducibility (named and numeric), route and opening encounter",()=>{
- const a=D.createRun("vela","emberfall"),b=D.createRun("vela","emberfall");assert.deepEqual(a,b);assert.equal(D.seedValue("emberfall"),a.seed);
+ const a=D.createRun("vela","emberfall",1234),b=D.createRun("vela","emberfall",1234);assert.deepEqual(a,b);assert.equal(D.seedValue("emberfall"),a.seed);
  D.enter(a,"0-0");D.enter(b,"0-0");assert.deepEqual(a.battle,b.battle);assert.notDeepEqual(a.map,D.createRun("vela",11).map);
 });
 test("strict explicit targets, damage, guard, end turn, action trace",()=>{
@@ -77,4 +77,15 @@ test("defeat persists, invalid inputs never mutate",()=>{
 test("old expedition migration keeps path, cards and earned companions",()=>{
  const s=D.createRun("orren",8);s.version="0.2.1";s.map=s.map.slice(0,8);s.allies=D.makeParty(["fox","dryad"]);for(const n of s.map.flat()){delete n.x;delete n.next;}delete s.quests;
  assert.ok(D.validSave(s));assert.equal(D.migrateSave(s).version,D.VERSION);assert.equal(s.map.length,8);assert.equal(s.allies.length,2);assert.ok(D.enter(s,"0-0"));
+});
+
+test("new quests are randomized independently of the world and persist on migration",()=>{
+ const a=D.createRun("nymm",3,1234),pairs=new Set();
+ for(let seed=0;seed<64;seed++){
+  const b=D.createRun("nymm",3,seed);assert.deepEqual(a.map,b.map);assert.equal(a.rng,b.rng);pairs.add(b.quests.map(q=>q.id).join());
+ }
+ assert.ok(pairs.size>20);
+ const prior=structuredClone(a);prior.version="0.3.0";D.enter(prior,"0-0");prior.quests[0].progress=1;
+ const expected=structuredClone(prior);expected.version=D.VERSION;
+ assert.deepEqual(D.migrateSave(prior),expected);
 });

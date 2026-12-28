@@ -1,6 +1,6 @@
 # Duskbound: Citadel of Embers
 
-**v0.3.0 — The Eclipse Ascent**
+**v0.3.1 — The Emberlight Update**
 
 An original single-player fantasy roguelike deckbuilder built in HTML, CSS and JavaScript. No server, dependency installation, account, LLM or network connection is required to play.
 
@@ -8,7 +8,7 @@ An original single-player fantasy roguelike deckbuilder built in HTML, CSS and J
 
 **Windows (recommended):** Download `Duskbound.exe` from the latest GitHub release and double-click it. Your default browser opens automatically at http://127.0.0.1:8769. The executable contains every game asset and Python; no installation, internet, or Ollama is required. Keep its console open while playing; close it to stop. If Windows SmartScreen warns about an unsigned application, verify the release checksums and publisher/source before deciding whether to run.
 
-**Important:** Close the previous launcher first. Existing local-server saves retain their old map, deck, and recruited companions. Begin a **new expedition** to get the bottom-to-top procedural campaign, new contracts and difficulty. Use the same browser/profile and launcher address for saved runs. Portable ZIP `file://` saves are stored separately.
+**Important:** Close the previous launcher first. Existing local-server saves retain their old map, deck, and recruited companions. Begin a **new expedition** to roll a fresh pair of contracts, independently of the world seed. Use the same browser/profile and launcher address for saved runs. Portable ZIP `file://` saves are stored separately.
 
 **Portable:** Extract the ZIP and open `index.html`, or clone this repository. Run `python launch.py` from the source directory to launch the same local game.
 
@@ -16,16 +16,16 @@ An original single-player fantasy roguelike deckbuilder built in HTML, CSS and J
 
 - Six playable champions: Vela the Brasswarden, Orren the Glass Oracle, Nymm the Thornspeaker, Irix the Moth Saint, Brann the Iron Kiln and Selka the Red Apothecary. Each has a 13-card starting deck, unique playstyle and signature passive.
 - 39 original illustrated cards, six enemy types, multi-enemy encounters, elite squads and the Sunless Regent.
-- Sixteen stages with three opening chambers, irregular branching and converging routes, and the Regent at the top. Each numeric or text seed reproduces map topology, events, quests, encounters and rewards for the same decisions. Leave the seed empty for a new randomized run or use the reroll button.
+- Sixteen stages with three opening chambers, irregular branching and converging routes, and the Regent at the top. Each numeric or text seed reproduces map topology, events, encounters and rewards for the same decisions. Leave the seed empty for a new randomized run or use the reroll button.
 - Eight room types: Chamber, Event, Elite, Sanctum, Bazaar, Relic Vault, Eclipse Loom and Regent. The Loom appears exactly once on each newly generated map, revealing four mutually exclusive fate-changing options. Eighteen branching events with costs, outcomes and seeded risks.
-- Start alone. Two randomized companion contracts chosen from 12 objectives; earn up to two of four original companions by completing them. Track progress on the map or in Contracts. Acquired allies act automatically and accept support cards.
+- Start alone. Two companion contracts drawn independently from 12 objectives and revealed only after beginning the expedition; earn up to two of four original companions by completing them. Track progress on the map or in Contracts. Acquired allies act automatically and accept support cards.
 - Sanctums offer Rest, Temper, Attune or Purge. Nine original relics, including the exclusive Eclipse Sigil. More demanding encounters, stronger elites, and enemy attacks that intensify with prolonged combat.
 - Cinematic shared battlefield with animated independently moving sprites, card trails/impact effects and action sounds. Original generated sound effects are bundled locally. Toggle sound using the musical-note button. No online requests or soundtrack required.
 - Local save/resume. Starting a new expedition replaces the previous save only after confirmation.
 
 ## Controls
 
-Select a champion. Optionally enter a world seed. Choose a glowing chamber and ascend the connected route. **Drag** a card onto a legal target; attacks go to foes, pure support cards go to the hero or living companions, utility cards go to the hero. All-enemy attacks still require dropping onto an enemy. Invalid drops, clicks and number keys never cast a card or spend Aether. End Turn activates companions and enemies, then draws a fresh five-card hand. The deck, contracts and journal are available in the top navigation.
+Select a champion. Optionally enter a world seed. Scroll the atlas vertically to explore, or use Current chamber and Regent to jump between the active floor and summit. Choose a glowing chamber and ascend the connected route. **Drag** a card onto a legal target; attacks go to foes, pure support cards go to the hero or living companions, utility cards go to the hero. All-enemy attacks still require dropping onto an enemy. Invalid drops, clicks and number keys never cast a card or spend Aether. End Turn activates companions and enemies, then draws a fresh five-card hand. The deck, contracts and journal are available in the top navigation.
 
 ## Development
 

@@ -49,7 +49,7 @@ function showDeck(){pagedList("Your deck · "+run.deck.length,run.deck,pageSize(
 function renderSelect(){
  app.className="selection";
  const h=D.HEROES[selected], page=el("section","selection-page");
- const heading=el("div","selection-heading");heading.append(el("h1","","Choose your champion"),el("p","","Enter alone. Earn your companions through contracts."));page.append(heading);
+ const heading=el("div","selection-heading");heading.append(el("h1","","Choose your champion"),el("p","","Choose a champion and begin your ascent."));page.append(heading);
  const board=el("div","selection-body"),stage=el("div","champion-stage");stage.style.setProperty("--hero",h.color);
  const big=art(h.art,"champion-portrait");stage.append(big);const plaque=el("div","champion-plaque");plaque.append(el("span","eyebrow",h.tag.toUpperCase()),el("h2","",h.name),el("div","champion-title",h.title));stage.append(plaque);
  const right=el("div","champion-control");const tabs=el("div","roster");
@@ -59,11 +59,11 @@ function renderSelect(){
  detail.append(dl,el("p","passive",h.passive));
  const previews=el("div","signature-cards");for(const id of [...new Set(h.deck)].slice(-3)){const c=D.CARDS[id],n=el("div","signature-card");n.append(cardArt(id,c.art),el("span","",c.name));previews.append(n);}detail.append(previews);
  const seedBox=el("div","seed-panel"),seedLabel=el("label","","WORLD SEED");seedLabel.htmlFor="seed-input";const seed=el("input","seed-input");seed.id="seed-input";seed.placeholder="Random world";seed.maxLength=32;seed.value=seedDraft;seed.setAttribute("aria-label","World seed");seed.addEventListener("input",()=>seedDraft=seed.value);const random=button("⟳","ghost seed-random",()=>{seedDraft=String(crypto.getRandomValues(new Uint32Array(1))[0]);seed.value=seedDraft;S.play("select")});random.title="Generate new seed";seedBox.append(seedLabel,seed,random);detail.append(seedBox);
- const pledge=el("div","solo-pledge");pledge.append(el("span","","✧"),el("span","","2 unique contracts · recruit companions during the journey"));detail.append(pledge);
+ const pledge=el("div","solo-pledge");pledge.append(el("span","","✧"),el("span","","Your contracts are revealed after you begin."));detail.append(pledge);
  const start=button("BEGIN EXPEDITION  ↗","primary start",()=>{const old=saved();if(old&&old.phase!=="victory"&&old.phase!=="defeat"){const b=el("div","confirm");b.append(el("p","","A saved expedition exists. Starting over replaces it."),button("Start a new expedition","primary",()=>{$("modal").close();begin(h.id)}));openModal("Begin anew?",b);}else begin(h.id)});detail.append(start);
  const old=saved();if(old&&old.phase!=="victory"&&old.phase!=="defeat")detail.append(button("Continue saved expedition · "+D.hero(old).name,"ghost continue",()=>{run=old;view="run";render()}));right.append(detail);board.append(stage,right);page.append(board);app.append(page);
 }
-function begin(id){run=D.createRun(id,seedDraft.trim()||crypto.getRandomValues(new Uint32Array(1))[0]);S.play("room");view="run";upgradeMode=false;update()}
+function begin(id){run=D.createRun(id,seedDraft.trim()||crypto.getRandomValues(new Uint32Array(1))[0],crypto.getRandomValues(new Uint32Array(1))[0]);S.play("room");view="run";upgradeMode=false;update()}
 function heading(kicker,title,sub){const x=el("div","screen-heading");x.append(el("span","eyebrow",kicker),el("h1","",title),el("p","",sub));return x;}
 function questPanel(modal=false){
  const wrap=el("div","quest-panel"+(modal?" quest-modal":""));if(!modal)wrap.append(el("h3","","Companion contracts"));
@@ -78,31 +78,48 @@ function renderMap(){
  app.className="map-screen ascent-screen";
  const top=el("div","map-header"),left=el("div");left.append(el("h1","","The Ember Citadel"),el("p","map-sub","Chamber "+(run.floor+1)+" / "+run.map.length+" · Seed "+run.seed));
  const legend=el("div","map-legend");for(const [type,t] of Object.entries(D.TYPES)){const n=el("span","legend-token "+type);n.title=t.name;n.append(el("b","",t.icon),el("span","",t.name));legend.append(n)}top.append(left,legend);app.append(top);
- const layout=el("div","ascent-layout"),map=el("div","route-board ascent-map"),lines=el("canvas","route-lines");lines.setAttribute("aria-hidden","true");map.append(lines);
+ const layout=el("div","ascent-layout"),frame=el("section","map-scroll-frame"),nav=el("div","map-navigator"),scroll=el("div","map-scroll"),map=el("div","route-board ascent-map"),lines=el("canvas","route-lines");
+ scroll.tabIndex=0;scroll.setAttribute("role","region");scroll.setAttribute("aria-label","Scrollable expedition map");
+ map.style.setProperty("--floor-count",run.map.length);lines.setAttribute("aria-hidden","true");map.append(lines);scroll.append(map);
+ let follow=true;
+ const focusFloor=(row,smooth=false)=>{const label=map.querySelector('[data-floor="'+row+'"]');if(!label)return;const y=label.offsetTop-scroll.clientHeight*.65;scroll.scrollTo({top:Math.max(0,Math.min(y,scroll.scrollHeight-scroll.clientHeight)),behavior:smooth&&!matchMedia("(prefers-reduced-motion: reduce)").matches?"smooth":"auto"})};
+ const now=button("◎  Current chamber","map-nav-btn",()=>{follow=true;focusFloor(run.floor,true)}),summit=button("♛  Regent","map-nav-btn",()=>{follow=false;scroll.scrollTo({top:0,behavior:matchMedia("(prefers-reduced-motion: reduce)").matches?"auto":"smooth"})});
+ now.title="Return to your current chamber";summit.title="View the final Regent";nav.append(now,el("span","map-scroll-hint","↕  Scroll to explore"),summit);frame.append(nav,scroll);
+ for(const key of ["wheel","touchstart","pointerdown","keydown"])scroll.addEventListener(key,()=>{follow=false},{passive:true});
  const available=new Set(D.available(run).map(n=>n.id)),nodes=run.map.flat(),lookup=new Map(nodes.map(n=>[n.id,n]));
  for(const row of run.map){
-   const label=el("div","ascent-number",String(row[0].row+1).padStart(2,"0"));label.style.top=(94-row[0].row/(run.map.length-1)*88)+"%";map.append(label);
+   const label=el("div","ascent-number",String(row[0].row+1).padStart(2,"0"));label.dataset.floor=String(row[0].row);label.style.setProperty("--level",run.map.length-1-row[0].row);map.append(label);
    for(const node of row){const t=D.TYPES[node.type],p=run.path.includes(node.id),valid=available.has(node.id);const b=button("","route-node "+node.type+(p?" visited":"")+(valid?" reachable":""),()=>{if(D.enter(run,node.id)){S.play(node.type==="loom"?"loom":node.type==="event"?"event":"room");upgradeMode=false;update()}});
-    b.disabled=!valid;b.dataset.node=node.id;b.style.left=(node.x??50)+"%";b.style.top=(94-(node.row+(node.y||0))/(run.map.length-1)*88)+"%";b.title=t.name;b.setAttribute("aria-label","Chamber "+(node.row+1)+", "+t.name+(p?", visited":""));b.append(el("span","route-glyph",t.icon));if(p)b.append(el("span","check","✓"));map.append(b);
+    b.disabled=!valid;b.dataset.node=node.id;b.style.left=(10+(node.x??50)*.8)+"%";b.style.setProperty("--level",run.map.length-1-node.row-(node.y||0));b.title=t.name;b.setAttribute("aria-label","Chamber "+(node.row+1)+", "+t.name+(p?", visited":""));b.append(el("span","route-glyph",t.icon));if(p)b.append(el("span","check","✓"));map.append(b);
    }
  }
- const enter=el("div","ascent-gate","↑");enter.title="Ascend";map.append(enter);layout.append(map,questPanel());app.append(layout);
+ const enter=el("div","ascent-gate","↑");enter.title="Ascend";map.append(enter);layout.append(frame,questPanel());app.append(layout);
  const bar=el("div","map-footer");const roster=el("div","map-roster");roster.append(el("span","","♥ "+run.hp+"/"+run.maxHp));for(const a of run.allies){const def=D.ALLIES.find(x=>x.id===a.id);const n=el("span","map-ally");n.append(sprite(def.art,"mini-sprite"),el("span","",a.hp+"/"+a.maxHp));n.title=def.name;roster.append(n)}
  const relics=el("div","map-relics");for(const id of run.relics){const r=D.RELICS.find(x=>x.id===id);const n=el("span","relic-token","◇");n.title=r.name+" — "+r.text;relics.append(n)}bar.append(roster,relics,el("span","",run.victories+" victories"));app.append(bar);
  const drawRoutes=()=>{if(!lines.isConnected)return;const rect=map.getBoundingClientRect(),dpr=Math.max(1,window.devicePixelRatio||1);lines.width=Math.round(rect.width*dpr);lines.height=Math.round(rect.height*dpr);const ctx=lines.getContext("2d");ctx.scale(dpr,dpr);const anchor=node=>{const a=map.querySelector('[data-node="'+node.id+'"]').getBoundingClientRect();return [a.left-rect.left+a.width/2,a.top-rect.top+a.height/2]};
-   for(const a of nodes)for(const id of a.next||[]){const b=lookup.get(id);if(!b)continue;const [x,y]=anchor(a),[u,v]=anchor(b),active=run.path.includes(a.id)&&(available.has(b.id)||run.path.includes(b.id));ctx.beginPath();ctx.moveTo(x,y);const middle=(y+v)/2;ctx.bezierCurveTo(x,middle,u,middle,u,v);ctx.strokeStyle=active?"#ffcd84e0":"#a8c0bc66";ctx.lineWidth=active?2.4:1.2;ctx.setLineDash(active?[]:[3,3]);ctx.stroke();}
+   for(const a of nodes)for(const id of a.next||[]){const b=lookup.get(id);if(!b)continue;const [x,y]=anchor(a),[u,v]=anchor(b),walked=run.path.includes(a.id)&&run.path.includes(b.id),active=run.path.includes(a.id)&&available.has(b.id);
+    ctx.beginPath();ctx.moveTo(x,y);const middle=(y+v)/2;ctx.bezierCurveTo(x,middle,u,middle,u,v);ctx.lineCap="round";ctx.lineJoin="round";
+    ctx.strokeStyle="#091318b0";ctx.lineWidth=active||walked?6:5;ctx.stroke();
+    ctx.strokeStyle=active?"#ffe09b":walked?"#8fe0bc":"#a0bdb8c9";ctx.lineWidth=active||walked?3.5:2.5;ctx.shadowColor=active?"#ffcf70":"transparent";ctx.shadowBlur=active?7:0;ctx.stroke();ctx.shadowBlur=0;}
  };
- requestAnimationFrame(drawRoutes);if(typeof ResizeObserver!=="undefined"){mapObserver=new ResizeObserver(drawRoutes);mapObserver.observe(map);}
+ requestAnimationFrame(()=>{drawRoutes();focusFloor(run.floor)});if(typeof ResizeObserver!=="undefined"){mapObserver=new ResizeObserver(()=>{drawRoutes();if(follow)focusFloor(run.floor)});mapObserver.observe(map);mapObserver.observe(scroll);}
 }
 function meter(value,max,cls=""){const p=el("progress",cls);p.value=value;p.max=max;return p;}
-const effectInfo={damage:["⚔","Damage"],block:["⛨","Guard"],heal:["♥","Heal"],poison:["☠","Venom"],burn:["♨","Scorch"],weak:["▼","Frailty"],draw:["▥","Draw"],energy:["ϟ","Aether"],might:["✦","Might"],focus:["✧","Focus"],self:["−♥","Self damage"]};
+const effectInfo={damage:["⚔","Damage"],block:["⛨","Guard"],heal:["♥","Heal"],poison:["☠","Venom"],burn:["♨","Scorch"],weak:["▼","Frailty"],draw:["▥","Draw"],energy:["ϟ","Aether"],might:["✦","Might"],focus:["✧","Focus"],self:["−♥","Self hit"]};
+function effectBadge(k,value,cls="effect",showLabel=false,tooltip=""){
+ const [glyph,label]=effectInfo[k]||["✧",k],n=el("span",cls+" "+k),icon=el("span","effect-icon",glyph);
+ icon.setAttribute("aria-hidden","true");n.append(icon,el("strong","effect-value",String(value)));if(showLabel)n.append(el("small","effect-label",label));n.title=tooltip||label+" "+value;n.setAttribute("aria-label",n.title);return n;
+}
 function renderCard(c,onClick,preview=false){
  const id=typeof c==="string"?c:c.id,data=typeof c==="string"?D.CARDS[c]:D.cardData(c),n=el(onClick?"button":"article","card "+data.type.toLowerCase()+" "+data.rarity+(preview?" preview":""));
  if(onClick){n.type="button";n.onclick=onClick;}
  n.title=data.name+" — "+data.text;n.setAttribute("aria-label",data.name+", "+data.cost+" Aether. "+data.text);
  const top=el("div","card-top");top.append(el("span","cost",String(data.cost)),el("span","card-rarity",data.rarity.toUpperCase()),el("span","card-kind",data.type==="Strike"?"⚔":data.type==="Guard"?"⛨":data.type==="Spell"?"✧":"◇"));n.append(top,cardArt(id,data.art,"card-art"),el("h3","",data.name));
- const effects=el("div","card-effects");for(const [k,[icon,label]] of Object.entries(effectInfo))if(data.effects[k]){const e=el("span","effect "+k,icon+" "+data.effects[k]);e.title=label+(data.effects.all&&["damage","poison","burn","weak"].includes(k)?" (all enemies)":"");effects.append(e)}n.append(effects);
- if(preview)n.append(el("p","card-text",data.text));const kind=D.targetKind(c);n.append(el("span","card-type",kind==="enemy"?(data.effects.all?"ALL ENEMIES":"ENEMY"):kind==="party"?"PARTY":"SELF"));return n;
+ const effects=el("div","card-effects");for(const [k,[icon,label]] of Object.entries(effectInfo))if(data.effects[k]){
+  const live=run?.phase==="battle"&&typeof c!=="string"&&onClick&&!preview,bonus=live&&k==="damage"?(data.type==="Spell"?run.battle.focus:run.battle.might):0,amount=data.effects[k]+(bonus||0);
+  effects.append(effectBadge(k,amount,"effect",true,label+" "+amount+(bonus?" (includes "+bonus+" bonus)":"")+(data.effects.all&&["damage","poison","burn","weak"].includes(k)?" · all enemies":"")));
+ }n.append(effects);
+ if(preview)n.append(el("p","card-text",data.text));const kind=D.targetKind(c);const target=el("span","card-type target-"+kind);target.append(el("span","target-symbol",kind==="enemy"?"◎":kind==="party"?"✚":"◇"),el("span","",kind==="enemy"?(data.effects.all?"ALL FOES":"ENEMY"):kind==="party"?"PARTY":"SELF"));n.append(target);return n;
 }
 function clearDrag(){
  if(!drag)return;drag.ghost?.remove();drag.card?.classList.remove("drag-source");document.querySelectorAll(".drop-valid,.drop-hot").forEach(n=>n.classList.remove("drop-valid","drop-hot"));document.body.classList.remove("card-dragging");drag=null;
@@ -134,9 +151,11 @@ const pause=ms=>new Promise(r=>setTimeout(r,ms));
 function elementFor(uid){return [...document.querySelectorAll("[data-unit]")].find(x=>x.dataset.unit===uid);}
 function animateFx(f){
  const source=elementFor(f.source),target=elementFor(f.target),attack=["strike","enemyAttack","spell","damage","poison","burn"].includes(f.kind),body=source?.querySelector(".combat-sprite");
+ const kindIcon={strike:"damage",enemyAttack:"damage",spell:"focus",damage:"damage",poison:"poison",burn:"burn",guard:"block",heal:"heal",buff:"might",venom:"poison",scorch:"burn",frailty:"weak"}[f.kind]||"focus";
+ const cue=document.querySelector(".action-cue");if(cue){cue.replaceChildren(effectBadge(kindIcon,f.amount,"action-badge"),el("span","action-source",D.displayName(run,f.source)+" → "+D.displayName(run,f.target)));cue.classList.add("shown");}
  S.play(f.kind);
  if(body&&source!==target){body.classList.remove("action-lunge","action-cast");void body.offsetWidth;body.classList.add(f.kind==="spell"||!attack?"action-cast":"action-lunge");body.style.setProperty("--lunge",f.source.startsWith("e")?"-1":"1");setTimeout(()=>body.classList.remove("action-lunge","action-cast"),410);}
- if(target){const cls=attack?"hit-effect":"buff-effect";target.classList.remove("hit-effect","buff-effect");void target.offsetWidth;target.classList.add(cls);const spark=el("span","impact-ring "+f.kind);target.append(spark,el("span","floating-effect",attack?(f.amount?"−"+f.amount:"✧"):(f.kind==="heal"?"+"+f.amount:f.kind==="guard"?"⛨ "+f.amount:"✧")));setTimeout(()=>{target.classList.remove(cls);spark.remove();target.querySelectorAll(".floating-effect").forEach(x=>x.remove());},550);}
+ if(target){const cls=attack?"hit-effect":"buff-effect";target.classList.remove("hit-effect","buff-effect");void target.offsetWidth;target.classList.add(cls);const spark=el("span","impact-ring "+f.kind);const amount=attack?"−"+f.amount:f.kind==="heal"?"+"+f.amount:String(f.amount),floating=el("span","floating-effect "+kindIcon);floating.append(el("span","floating-icon",effectInfo[kindIcon]?.[0]||"✧"),el("strong","",amount));target.append(spark,floating);setTimeout(()=>{target.classList.remove(cls);spark.remove();target.querySelectorAll(".floating-effect").forEach(x=>x.remove());},550);}
 }
 async function resolveFx(trace,delay){
  const reduced=matchMedia("(prefers-reduced-motion: reduce)").matches;
@@ -156,10 +175,15 @@ async function play(uid,target){
 async function endTurn(){
  if(animating||run?.phase!=="battle")return;animating=true;S.play("turn");clearDrag();document.body.classList.add("resolving");document.querySelector(".arena")?.classList.add("enemy-phase");D.endTurn(run);save();await resolveFx(run.battle.fx||[],220);await pause(100);document.body.classList.remove("resolving");finishAction();
 }
-function unitStatuses(values){const n=el("div","statuses");for(const [k,v] of Object.entries(values))if(v){const [icon,label]=effectInfo[k]||["✧",k];const item=el("span","status "+k,icon+" "+v);item.title=label;n.append(item)}return n;}
+function unitStatuses(values){const n=el("div","statuses");for(const [k,v] of Object.entries(values))if(v)n.append(effectBadge(k,v,"status"));return n;}
+function enemyIntent(e){
+ const [kind,power]=D.intent(e),targetName=D.displayName(run,D.intentTarget(run,e)),amount=kind==="attack"&&e.weak?Math.floor(power*.75):power,meta=kind==="attack"?["⚔","Attack"]:kind==="guard"?["⛨","Guard"]:["✧","Hex"];
+ const n=el("div","intent "+kind),symbol=el("span","intent-symbol",meta[0]),copy=el("span","intent-copy"),line=el("span","intent-line");line.append(el("strong","intent-value",String(amount)),el("span","intent-label",meta[1]));copy.append(line,el("span","intent-target",kind==="guard"?"Self":"→ "+targetName));n.append(symbol,copy);
+ n.title=meta[1]+" "+amount+(kind==="guard"?" · gain Guard":" · targets "+targetName)+(kind==="attack"&&e.weak?" (reduced by Frailty)":"");n.setAttribute("aria-label",n.title);return n;
+}
 function renderBattle(){
  app.className="battle-screen";const b=run.battle,h=D.hero(run);
- const intro=el("div","battle-top");intro.append(el("div","eyebrow","CHAMBER "+(run.floor+1)+" · "+D.TYPES[run.room.type].name.toUpperCase()),el("div","round","ROUND "+b.turn+" · YOUR MOVE"));app.append(intro);
+ const intro=el("div","battle-top");const cue=el("div","action-cue");cue.setAttribute("aria-live","polite");intro.append(el("div","eyebrow","CHAMBER "+(run.floor+1)+" · "+D.TYPES[run.room.type].name.toUpperCase()),cue,el("div","round","ROUND "+b.turn+" · YOUR MOVE"));app.append(intro);
  const arena=el("section","arena"),party=el("div","party-group");party.style.setProperty("--party-count",1+run.allies.length);arena.dataset.party=String(1+run.allies.length);
  const player=el("div","combatant player");player.style.setProperty("--hero",h.color);player.dataset.dropTarget="hero";player.dataset.unit="hero";player.setAttribute("aria-label",h.name+" · party target");
  const plabel=el("div","fighter-label");plabel.append(el("h2","",h.name));player.append(plabel,sprite(h.art,"player-art"));
@@ -174,7 +198,7 @@ function renderBattle(){
  const foes=el("div","foe-group");
  for(const e of b.enemies){
   const dead=e.hp===0;const f=button("","combatant enemy"+(e.uid===b.target?" targeted":"")+(dead?" slain":""),()=>{if(!animating&&D.selectTarget(run,e.uid)){S.play("select");save();render()}});f.disabled=dead;f.dataset.unit=e.uid;if(!dead)f.dataset.dropTarget=e.uid;f.setAttribute("aria-pressed",String(e.uid===b.target));f.setAttribute("aria-label",e.name+" "+e.hp+" HP");
-  const [kind,power]=D.intent(e),targetName=D.displayName(run,D.intentTarget(run,e)),intent=el("div","intent "+kind,(kind==="attack"?"⚔ ":kind==="guard"?"⛨ ":"✧ ")+power+(kind==="guard"?"":" → "+targetName));intent.title=kind+" "+power+(kind==="guard"?"":" targeting "+targetName);
+  const intent=dead?el("div","intent defeated","Defeated"):enemyIntent(e);
   f.append(intent,sprite(e.art,"enemy-art"),el("h2","",e.name));
   const ep=el("div","hp-readout");ep.append(meter(e.hp,e.maxHp,"health enemy-health"),el("strong","",e.hp+" / "+e.maxHp));f.append(ep,unitStatuses({block:e.block,poison:e.poison,burn:e.burn,weak:e.weak}));if(e.uid===b.target&&!dead)f.append(el("span","target-caption","◎"));foes.append(f);
  }
@@ -183,7 +207,7 @@ function renderBattle(){
  const hand=el("div","hand");hand.style.setProperty("--hand-count",Math.max(1,b.hand.length));
  b.hand.forEach((c,i)=>{const card=renderCard(c,()=>{});card.disabled=D.cardData(c).cost>b.energy||animating;card.dataset.cardUid=c.uid;card.dataset.targetKind=D.targetKind(c);card.addEventListener("pointerdown",e=>initiateDrag(e,card,c));card.addEventListener("pointermove",moveDrag);card.addEventListener("pointerup",e=>finishDrag(e));card.addEventListener("pointercancel",e=>finishDrag(e,true));hand.append(card)});
  if(!b.hand.length)hand.append(el("div","empty-hand","End your turn"));shelf.append(hand);
- const actions=el("div","battle-actions");actions.append(button("END TURN  »","primary end-turn",()=>endTurn()),button("Log","ghost",()=>{pagedList("Battle log",b.log,7,m=>el("p","",m),"journal")}));shelf.append(actions);app.append(shelf);
+ const actions=el("div","battle-actions");actions.append(button("END TURN  »","primary end-turn",()=>endTurn()));shelf.append(actions);app.append(shelf);
  const info=el("div","battle-info");info.append(el("span","","Drag & release onto a valid target"),el("span","",b.log[0]||""));app.append(info);
 }
 function openPile(title,pile){pagedList(title,pile,pageSize(),c=>renderCard(c,null,true))}

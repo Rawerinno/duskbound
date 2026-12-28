@@ -244,3 +244,82 @@ body[data-phase=battle] .backdrop{background-image:linear-gradient(0deg,#070e16d
 }
 @media(max-height:550px) and (orientation:landscape){.ascent-layout{grid-template-columns:minmax(0,1fr) 180px}.ascent-map .route-node{--node-size:16px}.ascent-map .route-node .route-glyph{font-size:11px}.ascent-map .route-node.boss{--node-size:22px}.quest-panel{padding:4px;gap:4px}.quest-panel h3{font-size:13px}.quest-copy small{font-size:9px}.quest-card{padding:4px}.event-content{padding:7px;gap:5px}.event-choice{padding:4px}.event-content h1{font-size:25px}.event-desc{font-size:11px}}
 @media(prefers-reduced-motion:reduce){.battle-screen .combatant .combat-sprite,.battle-screen .hand .card,.impact-ring,.floating-effect{animation:none!important}}
+
+/* v0.3.1 — Atlas of the Ascent / legible, warmer combat language. */
+.map-scroll-frame{min-width:0;min-height:0;display:grid;grid-template-rows:auto minmax(0,1fr);gap:0;overflow:hidden;border:1px solid #a6c4b35e;border-radius:12px;background:#101c20;box-shadow:0 12px 30px #03080c7a,inset 0 0 35px #0610129c}
+.map-navigator{height:40px;display:flex;align-items:center;justify-content:space-between;padding:5px 9px;gap:6px;border-bottom:1px solid #a6c4b340;background:linear-gradient(100deg,#263639,#17282c);z-index:3}
+.map-nav-btn{border:1px solid #91b3a465;border-radius:6px;padding:5px 10px;background:#1a3033af;color:#f0dcad;font-weight:650;font-size:11px;letter-spacing:.025em;white-space:nowrap;line-height:1.15}
+.map-nav-btn:hover{border-color:#f6d395;background:#35463b}
+.map-scroll-hint{font-size:10px;color:#c4d2c9;letter-spacing:.025em;white-space:nowrap}
+.map-scroll{min-width:0;min-height:0;overflow-y:auto;overflow-x:hidden;overscroll-behavior:contain;touch-action:pan-y;scrollbar-color:#bfa16c #101b20;scrollbar-width:thin;position:relative;background:linear-gradient(90deg,#182829,#112326);outline:none}
+.map-scroll:focus-visible{outline:2px solid #edcd96;outline-offset:-2px}
+.map-scroll::-webkit-scrollbar{width:9px}.map-scroll::-webkit-scrollbar-track{background:#101b20}.map-scroll::-webkit-scrollbar-thumb{background:linear-gradient(#c0a570,#776e4f);border:2px solid #101b20;border-radius:8px}
+.ascent-map.route-board{
+ --map-pad:64px;--floor-gap:128px;height:calc((var(--floor-count) - 1)*var(--floor-gap) + 2*var(--map-pad));min-height:0;position:relative;width:100%;margin:0;border:0;border-radius:0;box-shadow:none;
+ background-image:linear-gradient(90deg,#0c191eeb,#172b2bc4 48%,#101d23eb),repeating-linear-gradient(0deg,#91bdab0b 0px,#91bdab0b 1px,transparent 1px,transparent var(--floor-gap)),var(--room-scene,var(--scene));background-size:cover,100% 100%,100% auto;background-repeat:no-repeat,repeat,repeat-y;background-position:center,center,center;
+}
+.ascent-map .route-node,.ascent-map .ascent-number{top:calc(var(--map-pad) + var(--level)*var(--floor-gap))}
+.ascent-map .ascent-number{left:2.2%;color:#e1c89d;background:#162325;border:1px solid #b9a78459;border-radius:5px;padding:4px 5px;font:700 11px Georgia,serif;letter-spacing:.08em;text-shadow:0 1px 3px #000}
+.ascent-map .route-node{--node-size:46px;border:1.5px solid #8eaea4;background:radial-gradient(circle at 42% 34%,#466263,#1c3439 70%);box-shadow:0 3px 10px #000b,0 0 0 3px #0f202480;transition:box-shadow .3s,filter .2s}
+.ascent-map .route-node .route-glyph{font-size:24px;color:#ffe0a6;text-shadow:0 1px 4px #000}
+.ascent-map .route-node.event .route-glyph{font-size:26px}.ascent-map .route-node.event{border-color:#9cadd2}
+.ascent-map .route-node.elite{border-color:#d99485;background:radial-gradient(circle,#644743,#352a30)}
+.ascent-map .route-node.camp{border-color:#8ec9aa}.ascent-map .route-node.cache{border-color:#9fcbd1}.ascent-map .route-node.shop{border-color:#dbbb7d}
+.ascent-map .route-node.loom{--node-size:52px;border:2px solid #dfb4f9;background:radial-gradient(circle,#704d86,#2e2043);box-shadow:0 0 18px #bb7ced88}.ascent-map .route-node.loom .route-glyph{font-size:28px}
+.ascent-map .route-node.boss{--node-size:64px;border:2px solid #dfa38b;background:radial-gradient(circle,#764839,#382b30);box-shadow:0 0 18px #e59a735e}.ascent-map .route-node.boss .route-glyph{font-size:34px}
+.ascent-map .route-node.reachable{border:2px solid #ffe6ac;box-shadow:0 0 18px #eac581ab,0 0 0 3px #a88a536b;background:radial-gradient(circle,#7d663f,#384c42)}
+.ascent-map .route-node.visited{border-color:#9ad5b4;background:#38594b}.ascent-map .check{font-size:10px;background:#142b22;border-radius:50%;padding:1px 3px;border:1px solid #96c9a5}
+.ascent-gate{bottom:15px;font-size:19px;color:#f1ce96;opacity:.85}
+@media(max-width:720px) and (orientation:portrait){
+ .ascent-map.route-board{--floor-gap:109px;--map-pad:55px}
+ .ascent-map .route-node{--node-size:36px}.ascent-map .route-node .route-glyph{font-size:21px}
+ .ascent-map .route-node.event .route-glyph{font-size:22px}.ascent-map .route-node.loom{--node-size:42px}.ascent-map .route-node.loom .route-glyph{font-size:24px}
+ .ascent-map .route-node.boss{--node-size:50px}.ascent-map .route-node.boss .route-glyph{font-size:27px}
+ .ascent-map .ascent-number{left:1%;font-size:9px;padding:3px 3px}
+ .map-navigator{height:35px;padding:3px 5px;gap:3px}.map-nav-btn{font-size:9px;padding:5px 6px}.map-scroll-hint{font-size:9px}
+}
+@media(max-height:550px) and (orientation:landscape){.ascent-map.route-board{--floor-gap:105px;--map-pad:50px}.ascent-map .route-node{--node-size:40px}.map-navigator{height:32px}.map-nav-btn{font-size:10px}}
+
+/* Readable semantic iconography across cards, intentions, and actual effects. */
+.effect,.status,.action-badge,.floating-effect{--effect-color:#e4cf9f;--effect-bg:#3a443c}
+.damage{--effect-color:#ffbf9e;--effect-bg:#683f3d}
+.block{--effect-color:#b6f0dc;--effect-bg:#31584e}
+.heal{--effect-color:#ffd0c9;--effect-bg:#734c4c}
+.poison{--effect-color:#c4eea0;--effect-bg:#3b5a3d}
+.burn{--effect-color:#ffd0a2;--effect-bg:#724a33}
+.weak{--effect-color:#d8c6f4;--effect-bg:#514467}
+.draw{--effect-color:#e2d5b9;--effect-bg:#514b3f}
+.energy{--effect-color:#a6e5f5;--effect-bg:#375568}
+.might{--effect-color:#ffdc91;--effect-bg:#6d5336}
+.focus{--effect-color:#dabcff;--effect-bg:#53466e}
+.self{--effect-color:#ffc6b4;--effect-bg:#603b38}
+.card-effects{display:flex;align-items:stretch;justify-content:center;gap:4px;flex-wrap:wrap}
+.effect,.status,.action-badge{display:inline-grid;grid-template-columns:auto auto;align-items:center;justify-content:center;column-gap:4px;padding:3px 5px;color:var(--effect-color)!important;background:linear-gradient(150deg,var(--effect-bg),#172226);border:1px solid color-mix(in srgb,var(--effect-color) 45%,transparent);border-radius:6px;white-space:nowrap;line-height:1;text-shadow:0 1px 2px #0007}
+.effect-icon{display:inline-grid;justify-items:center;align-items:center;line-height:1;font-family:"Segoe UI Symbol","DejaVu Sans",sans-serif;font-weight:700;font-size:17px}
+.effect-value{font-size:16px;font-weight:800;font-variant-numeric:tabular-nums;line-height:1;color:inherit}
+.effect-label{grid-column:1/-1;text-align:center;font-size:8px;line-height:1.1;font-weight:650;letter-spacing:.025em;text-transform:uppercase;opacity:.91}
+.hand .effect{padding:3px 5px;min-width:36px;column-gap:3px}.hand .effect-icon{font-size:clamp(12px,1.35vw,19px)}.hand .effect-value{font-size:clamp(12px,1.3vw,18px)}
+.hand .effect-label{font-size:clamp(6px,.65vw,9px);margin-top:2px}.hand .card-type{display:flex;align-items:center;justify-content:center;gap:4px;color:#e3ddc8;letter-spacing:.05em}
+.card-type .target-symbol{font-size:13px;font-weight:800;line-height:1}.card-type.target-enemy .target-symbol{color:#ffb59c}.card-type.target-party .target-symbol{color:#aee4cd}.card-type.target-self .target-symbol{color:#c6c6ef}
+.card-kind{font-size:18px!important;filter:drop-shadow(0 1px 3px #000)}.hand .cost{font-size:17px;font-weight:800}
+.status{padding:3px 6px;gap:4px;min-height:24px}.status .effect-icon{font-size:16px}.status .effect-value{font-size:15px}.statuses{gap:4px;min-height:25px}
+.intent{--intent-color:#ffd0b6;--intent-bg:#643b38;display:inline-flex!important;align-items:center;gap:9px;padding:5px 10px 5px 6px!important;max-width:100%;min-width:105px;border:1.5px solid color-mix(in srgb,var(--intent-color) 65%,transparent)!important;border-radius:10px;color:var(--intent-color)!important;background:linear-gradient(135deg,var(--intent-bg),#172126)!important;box-shadow:0 3px 10px #03070a;white-space:normal;overflow:hidden;text-overflow:clip}
+.intent.guard{--intent-color:#c0f1d8;--intent-bg:#3c6559}.intent.hex{--intent-color:#dec6ff;--intent-bg:#5e426e}.intent.defeated{--intent-color:#d0d0c0;--intent-bg:#384345;min-width:0;font-size:11px}
+.intent-symbol{display:grid;place-items:center;width:34px;height:34px;flex-shrink:0;border-radius:7px;border:1px solid color-mix(in srgb,var(--intent-color) 65%,transparent);background:color-mix(in srgb,var(--intent-bg) 80%,#091014);color:var(--intent-color);font-size:23px;font-weight:700;font-family:"Segoe UI Symbol","DejaVu Sans",sans-serif;text-shadow:0 1px 3px #000}
+.intent-copy{display:grid;gap:2px;text-align:left;min-width:0}.intent-line{display:flex;align-items:center;gap:5px}.intent-value{font-size:22px;line-height:1;letter-spacing:0;font-variant-numeric:tabular-nums}.intent-label{font-size:11px;text-transform:uppercase;font-weight:750;line-height:1;color:var(--intent-color)}
+.intent-target{font-size:10px;font-weight:550;line-height:1.1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:#f4e3d3}
+.battle-top{position:relative;min-height:28px}.action-cue{display:none;align-items:center;gap:7px;min-width:0;position:absolute;left:50%;transform:translateX(-50%);white-space:nowrap;background:#142126e8;border:1px solid #b8a47f8a;padding:3px 8px;border-radius:7px;box-shadow:0 3px 10px #0008;z-index:3}
+.action-cue.shown{display:flex}.action-cue .action-source{color:#e8e1c8;font-size:11px;font-weight:650;max-width:40vw;overflow:hidden;text-overflow:ellipsis}
+.action-badge .effect-icon{font-size:14px}.action-badge .effect-value{font-size:14px}
+.floating-effect{display:flex;align-items:center;gap:6px;justify-content:center;color:var(--effect-color)!important;background:linear-gradient(150deg,var(--effect-bg),#132127);border:1px solid var(--effect-color);border-radius:8px;padding:5px 9px;font-size:clamp(16px,2.1vw,30px)!important;white-space:nowrap;text-shadow:0 2px 3px #0008;box-shadow:0 4px 12px #0008}
+.floating-icon{font-size:.85em;font-family:"Segoe UI Symbol","DejaVu Sans",sans-serif}.floating-effect strong{font-variant-numeric:tabular-nums}
+.battle-actions .end-turn{font-size:12px;min-height:44px;background:linear-gradient(125deg,#d6ba82,#a77b42);color:#142124;box-shadow:0 3px 12px #04090bc7}
+.card-grid .effect,.reward-grid .effect{padding:3px 4px}.card-grid .effect .effect-label,.reward-grid .effect .effect-label{font-size:7px}.card-grid .effect .effect-icon,.reward-grid .effect .effect-icon{font-size:14px}.card-grid .effect .effect-value,.reward-grid .effect .effect-value{font-size:13px}
+@media(max-width:720px) and (orientation:portrait){
+ .intent{min-width:78px;gap:4px;padding:3px 5px!important}.intent-symbol{width:24px;height:24px;font-size:17px;border-radius:5px}.intent-value{font-size:17px}.intent-label{font-size:9px}.intent-target{font-size:8px}.intent-line{gap:3px}
+ .status{min-height:19px;padding:2px 4px;gap:3px}.status .effect-icon{font-size:11px}.status .effect-value{font-size:12px}.statuses{min-height:20px;gap:2px}
+ .hand .effect{padding:2px 3px;column-gap:2px;min-width:24px}.hand .effect-icon{font-size:12px}.hand .effect-value{font-size:13px}.hand .effect-label{display:none}.card-effects{gap:2px}.hand .card-type .target-symbol{font-size:9px}.hand .cost{font-size:11px}.hand .card-kind{font-size:13px!important}
+ .card-grid .effect .effect-label,.reward-grid .effect .effect-label{display:none}.card-grid .effect,.reward-grid .effect{padding:2px;gap:2px}.card-grid .effect .effect-icon,.reward-grid .effect .effect-icon{font-size:11px}.card-grid .effect .effect-value,.reward-grid .effect .effect-value{font-size:12px}
+ .action-cue{padding:2px 3px;gap:3px;left:auto;right:0;transform:none}.action-cue.shown+.round{visibility:hidden}.action-cue .action-source{font-size:9px;max-width:37vw}.action-badge .effect-icon,.action-badge .effect-value{font-size:10px}
+ .battle-actions .end-turn{min-height:35px;font-size:10px;padding:6px 9px}
+}

@@ -25,31 +25,39 @@ async function drag(page,card,target,valid){
  await page.mouse.move(t.x+t.width/2,t.y+t.height/2,{steps:12});
  await page.locator(".drag-ghost").waitFor();
  assert.equal(await target.evaluate(n=>n.classList.contains("drop-hot")),valid);
- await page.mouse.up();await page.waitForTimeout(320);
+ await page.mouse.up();await page.waitForTimeout(350);await page.waitForFunction(()=>!document.body.classList.contains("resolving"));
  assert.equal(await page.locator(".drag-ghost").count(),0);
 }
 (async()=>{let browser;try{
- const url=await ready();browser=await chromium.launch({headless:true});const page=await browser.newPage({viewport:sizes[1]});const errors=[];page.on("pageerror",err=>{errors.push(String(err));console.error("PAGE ERROR:",err)});
+ const url=await ready();browser=await chromium.launch({headless:true,...(process.env.CHROMIUM_PATH?{executablePath:process.env.CHROMIUM_PATH}:{})});const page=await browser.newPage({viewport:sizes[1]});const errors=[];page.on("pageerror",err=>{errors.push(String(err));console.error("PAGE ERROR:",err)});
  const state=()=>page.evaluate(()=>JSON.parse(localStorage.getItem("duskbound-run")));
  async function resume(mutator){if(mutator)await page.evaluate(mutator);await page.reload();await page.getByRole("button",{name:/Continue saved expedition/}).click();}
- await page.addInitScript(()=>{window.soundPlays=[];const play=HTMLMediaElement.prototype.play;HTMLMediaElement.prototype.play=function(){window.soundPlays.push(this.src.slice(0,30));return play.call(this);}});
+ await page.addInitScript(()=>{window.soundPlays=[];const play=HTMLMediaElement.prototype.play;HTMLMediaElement.prototype.play=function(){window.soundPlays.push({src:this.src.slice(0,30),volume:this.volume,rate:this.playbackRate});return play.call(this);}});
  await page.goto(url);assert.deepEqual(errors,[]);await page.locator(".hero-tile").first().waitFor({timeout:10000});assert.equal(await page.locator(".hero-tile").count(),6);
  assert.match(await page.locator(".champion-portrait").evaluate(x=>getComputedStyle(x).backgroundImage),/data:image\/webp/);
- assert.equal(await page.locator(".ally-choice").count(),0);
+ assert.equal(await page.locator(".ally-choice").count(),0);assert.equal(await page.locator(".quest-card").count(),0);assert.equal(await page.locator("#nav-quests").isVisible(),false);
  await fits(page,".hero-tile,.start,.champion-stage,.seed-input");fs.mkdirSync(path.join(root,"test-artifacts"),{recursive:true});await page.screenshot({path:path.join(root,"test-artifacts","champions-desktop.png")});
  await page.getByRole("button",{name:"Nymm — The Thornspeaker"}).click();assert.equal(await page.locator(".champion-plaque h2").textContent(),"Nymm");await page.locator("#seed-input").fill("3");
  await page.getByRole("button",{name:/BEGIN EXPEDITION/}).click();assert.equal(await page.locator(".route-node.reachable").count(),3);
  const initial=await state();assert.equal(initial.seed,3);assert.equal(initial.allies.length,0);assert.equal(await page.locator(".route-node").count(),initial.map.flat().length);assert.equal(await page.locator(".route-node.loom").count(),1);assert.equal(await page.locator(".quest-card").count(),2);
- const startNode=await page.locator(".route-node.reachable").first().boundingBox(),boss=await page.locator(".route-node.boss").boundingBox();assert.ok(startNode.y>boss.y+200);
- await fits(page,".route-node,.map-footer");await page.screenshot({path:path.join(root,"test-artifacts","route-desktop.png")});
+ const scroll=page.locator(".map-scroll");
+ await page.waitForFunction(()=>document.querySelector(".map-scroll").scrollTop>0);
+ assert.ok(await scroll.evaluate(n=>n.scrollHeight>n.clientHeight*2));
+ assert.ok(await page.evaluate(()=>document.querySelector('[data-floor="0"]').offsetTop-document.querySelector('[data-floor="1"]').offsetTop>=100));
+ const bottom=await scroll.evaluate(n=>n.scrollTop);
+ await scroll.hover();await page.mouse.wheel(0,-400);await page.waitForFunction(y=>document.querySelector(".map-scroll").scrollTop<y-20,bottom);
+ await page.getByRole("button",{name:/Regent$/,exact:false}).first().click();await page.waitForFunction(()=>document.querySelector(".map-scroll").scrollTop<=3);await page.screenshot({path:path.join(root,"test-artifacts","route-summit.png")});
+ await fits(page,".map-scroll,.map-navigator,.map-footer");
+ await page.getByRole("button",{name:/Current chamber/}).click();await page.waitForFunction(()=>{const n=document.querySelector(".map-scroll"),r=n.getBoundingClientRect();return [...n.querySelectorAll(".route-node.reachable")].every(x=>{const b=x.getBoundingClientRect();return b.top>=r.top&&b.bottom<=r.bottom})});
+ await page.screenshot({path:path.join(root,"test-artifacts","route-desktop.png")});
  await page.locator("#nav-quests").click();assert.equal(await page.locator("#modal .quest-card").count(),2);await page.locator("#close").click();
- await page.locator(".route-node.reachable").first().click();await page.locator(".hand .card").first().waitFor();assert.equal(await page.locator(".hand .card").count(),5);assert.equal(await page.locator(".enemy").count(),1);assert.equal(await page.locator(".ally").count(),0);
+ await page.locator(".route-node.reachable").first().click();await page.locator(".hand .card").first().waitFor();assert.equal(await page.getByRole("button",{name:"Log",exact:true}).count(),0);assert.equal(await page.locator(".intent-value").count(),1);assert.equal(await page.locator(".intent-label").count(),1);assert.equal(await page.locator(".intent-target").count(),1);assert.ok(await page.locator(".hand .effect-icon").count()>0);assert.equal(await page.locator(".hand .card").count(),5);assert.equal(await page.locator(".enemy").count(),1);assert.equal(await page.locator(".ally").count(),0);
  await page.waitForFunction(()=>[...document.querySelectorAll(".combat-sprite")].every(x=>x.complete&&x.naturalWidth>0));
  await fits(page,".combatant,.hand .card,.end-turn,.aether-orb");await page.screenshot({path:path.join(root,"test-artifacts","battle-desktop.png")});
  const before=await state(),attack=page.locator(".hand [data-target-kind=enemy]:enabled").first();
  await attack.click();await page.keyboard.press("1");assert.deepEqual(await state(),before,"click and keyboard must not cast");
  await drag(page,attack,page.locator('[data-drop-target="hero"]'),false);assert.deepEqual(await state(),before);
- await drag(page,attack,page.locator('[data-drop-target="e0"]'),true);let after=await state();assert.equal(after.battle.energy,before.battle.energy-1);assert.ok(after.battle.enemies[0].poison>before.battle.enemies[0].poison);assert.ok(await page.evaluate(()=>window.soundPlays.length>0));
+ await drag(page,attack,page.locator('[data-drop-target="e0"]'),true);let after=await state();assert.equal(after.battle.energy,before.battle.energy-1);assert.ok(after.battle.enemies[0].poison>before.battle.enemies[0].poison);assert.ok(await page.evaluate(()=>window.soundPlays.length>0&&window.soundPlays.every(x=>x.volume<=0.33)));
  // Controlled near-completion fixture: the actual guard action below earns the sentinel.
  await resume(()=>{const s=JSON.parse(localStorage.getItem("duskbound-run"));s.quests=[{id:"warder",progress:40,done:false},{id:"collector",progress:0,done:false}];s.battle.enemies[0].pattern=[["attack",10]];s.battle.enemies[0].step=0;localStorage.setItem("duskbound-run",JSON.stringify(s));});
  const ward=page.locator(".hand .card").filter({has:page.locator("h3",{hasText:"Oath of Two"})});assert.equal(await ward.count(),1);

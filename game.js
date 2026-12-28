@@ -1,7 +1,7 @@
 /* Duskbound: Citadel of Embers — original deterministic deckbuilder engine. */
 (function(root,factory){if(typeof module==="object"&&module.exports)module.exports=factory();else root.Duskbound=factory();})(typeof globalThis!=="undefined"?globalThis:this,function(){
 "use strict";
-const VERSION="0.3.0", MAX_ENERGY=3, FLOORS=16, LANES=5;
+const VERSION="0.3.1", MAX_ENERGY=3, FLOORS=16, LANES=5;
 const C=(name,cost,type,text,effects,art=12,rarity="common")=>({name,cost,type,text,effects,art,rarity});
 const CARDS={
   cleave:C("Sundering Arc",1,"Strike","Deal 7 damage.",{damage:7}),
@@ -160,7 +160,7 @@ function makeMap(s){
  return rows;
 }
 function makeQuests(s){
- // Two distinct companions and randomized contracts; a seed reproduces both map and quests.
+ // Two distinct companions and randomized contracts from an independent contract stream.
  const allies=shuffle(s,ALLIES.map(a=>a.id)).slice(0,2);
  return allies.map(id=>{const q=pick(s,QUESTS.filter(x=>x.ally===id));return {id:q.id,progress:0,done:false};});
 }
@@ -172,11 +172,14 @@ function advance(s,metric,amount=1){
    (s.boons??=[]).push(ally.name);if(s.battle)note(s,ally.name+" joins the party!");}}
  }
 }
-function createRun(id,seed=Date.now()){
+function freshContractSeed(){return globalThis.crypto?.getRandomValues?globalThis.crypto.getRandomValues(new Uint32Array(1))[0]:Math.floor(Math.random()*4294967296)>>>0;}
+function createRun(id,seed=Date.now(),contractSeed=freshContractSeed()){
  const hero=HEROES.find(h=>h.id===id);if(!hero)throw Error("Unknown hero");
  const numeric=seedValue(seed);
  const s={version:VERSION,heroId:id,seed:numeric,rng:numeric,hp:hero.hp,maxHp:hero.hp,gold:45,deck:[...hero.deck,"bond","rally","lumen"].map((id,i)=>({id,uid:i+1,up:false})),nextUid:hero.deck.length+4,relics:[],allies:[],quests:[],boons:[],eventHistory:[],explored:[],floor:0,path:[],map:[],phase:"map",battle:null,reward:null,room:null,history:[],victories:0};
- s.map=makeMap(s);s.quests=makeQuests(s);return s;
+ s.map=makeMap(s);s.quests=makeQuests({rng:seedValue(contractSeed)});
+ // Keep the 0.3.0 world RNG sequence (five historical contract draws), independently of the fresh contracts.
+ for(let i=0;i<5;i++)rng(s);return s;
 }
 function hero(s){return HEROES.find(h=>h.id===s.heroId);}
 function canEnter(s,node){if(s.phase!=="map"||node.row!==s.floor)return false;const prev=s.path.at(-1);return !prev||!!s.map[s.floor-1]?.find(n=>n.id===prev)?.next?.includes(node.id);}
@@ -236,7 +239,7 @@ function play(s,uid,targetId){
  if(e.heal){let actual;if(recipient){const old=recipient.hp;recipient.hp=Math.min(recipient.maxHp,recipient.hp+e.heal);actual=recipient.hp-old;advance(s,"healed",actual);}else actual=healHero(s,e.heal);fx(s,"hero",recipient?.uid||"hero","heal",actual);}
  if(e.self){s.hp=Math.max(0,s.hp-e.self);b.lostHP+=e.self;fx(s,"hero","hero","damage",e.self);}
  if(e.energy)b.energy+=e.energy;
- for(const t of targets){let hit=0;if(e.damage){const bonus=data.type==="Spell"?b.focus:b.might;hit=damage(t,e.damage+bonus);dealt(s,hit);}t.poison+=e.poison||0;t.burn+=e.burn||0;t.weak+=e.weak||0;advance(s,"afflict",(e.poison||0)+(e.burn||0)+(e.weak||0));fx(s,"hero",t.uid,data.type==="Spell"?"spell":"strike",hit);}
+ for(const t of targets){if(e.damage){const bonus=data.type==="Spell"?b.focus:b.might,hit=damage(t,e.damage+bonus);dealt(s,hit);fx(s,"hero",t.uid,data.type==="Spell"?"spell":"strike",hit);}t.poison+=e.poison||0;t.burn+=e.burn||0;t.weak+=e.weak||0;advance(s,"afflict",(e.poison||0)+(e.burn||0)+(e.weak||0));if(e.poison)fx(s,"hero",t.uid,"venom",e.poison);if(e.burn)fx(s,"hero",t.uid,"scorch",e.burn);if(e.weak)fx(s,"hero",t.uid,"frailty",e.weak);}
  if(e.focus){if(recipient)recipient.focus+=e.focus;else b.focus+=e.focus;}
  if(e.might){if(recipient)recipient.might+=e.might;else b.might+=e.might;}
  if(e.focus||e.might||(!e.block&&!e.heal&&!targets.length&&!e.self))fx(s,"hero",recipient?.uid||"hero","buff",e.focus||e.might||e.energy||0);
@@ -317,11 +320,11 @@ function applyEffects(s,e,changes){
  if(e.relic||e.eclipse){const id=e.eclipse?"eclipse":pick(s,regularRelics(s))?.id;if(id&&grantRelic(s,id))changes.push("Relic: "+RELICS.find(r=>r.id===id).name);else{s.gold+=25;changes.push("+25 embers");}}
 }
 function chooseEvent(s,i){if(!canChoose(s,i))return false;const event=eventData(s),choice=event.choices[i],changes=[];applyEffects(s,choice.effects,changes);if(s.phase==="event")advance(s,"events");s.history.push(event.name+" — "+choice.name+(changes.length?": "+changes.join(" · "):""));s.eventResult={name:event.name,choice:choice.name,changes:changes.length?changes:["No change."]};return leave(s);}
-function validSave(s){return !!(s&&[VERSION,"0.2.1","0.2.0","0.1.0"].includes(s.version)&&HEROES.some(h=>h.id===s.heroId)&&Array.isArray(s.deck)&&s.deck.every(c=>CARDS[c.id])&&Array.isArray(s.map)&&Array.isArray(s.path)&&["map","battle","reward","camp","shop","cache","event","loom","victory","defeat"].includes(s.phase)&&Number.isFinite(s.hp)&&s.hp>=0);}
+function validSave(s){return !!(s&&[VERSION,"0.3.0","0.2.1","0.2.0","0.1.0"].includes(s.version)&&HEROES.some(h=>h.id===s.heroId)&&Array.isArray(s.deck)&&s.deck.every(c=>CARDS[c.id])&&Array.isArray(s.map)&&Array.isArray(s.path)&&["map","battle","reward","camp","shop","cache","event","loom","victory","defeat"].includes(s.phase)&&Number.isFinite(s.hp)&&s.hp>=0);}
 function migrateSave(s){
  if(!validSave(s))return null;
  if(!Array.isArray(s.allies))s.allies=[];
- if(s.version!==VERSION){
+ if(![VERSION,"0.3.0"].includes(s.version)){
   for(let i=0;i<s.map.length;i++)for(const n of s.map[i]){n.x=s.map[i].length===1?50:9+(n.col/(s.map[i].length-1))*82;n.y=0;n.next=(s.map[i+1]||[]).filter(m=>m.type==="boss"||Math.abs(n.col-m.col)<=1).map(m=>m.id);}
   s.quests=s.allies.length?[]:makeQuests(s);s.boons=[];s.eventHistory=[];s.explored=[];
   if(s.battle){Object.assign(s.battle,{fx:[],roundCards:0,roundGuard:0,roundDamage:0,lostHP:0});}

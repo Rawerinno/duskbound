@@ -67,19 +67,19 @@ jobs:
           path: release
       - name: Package offline game and checksum
         run: |
-          zip -9 release/Duskbound-v0.3.0.zip index.html style.css art.js cards-art.js sprites.js world-art.js sound-bank.js sound.js game.js app.js README.md
+          zip -9 release/Duskbound-v0.3.1.zip index.html style.css art.js cards-art.js sprites.js world-art.js sound-bank.js sound.js game.js app.js README.md
           cd release
-          sha256sum Duskbound.exe Duskbound-v0.3.0.zip > SHA256SUMS.txt
+          sha256sum Duskbound.exe Duskbound-v0.3.1.zip > SHA256SUMS.txt
       - uses: actions/upload-artifact@v4
         with:
-          name: Duskbound-release-v0.3.0
+          name: Duskbound-release-v0.3.1
           path: release/
       - name: Publish one-click Windows release
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          if ! gh release view v0.3.0 >/dev/null 2>&1; then
-            gh release create v0.3.0 release/Duskbound.exe release/Duskbound-v0.3.0.zip release/SHA256SUMS.txt --target "$GITHUB_SHA" --title "Duskbound v0.3.0 — The Eclipse Ascent" --notes "Download Duskbound.exe and double-click it to open the game in your default browser. All game assets are bundled; Python, Ollama and internet access are not required. Keep the launcher window open while playing. Unsigned Windows x64 executable; checksum included. New: seeded ascending branching maps, 18 events, unique Eclipse Loom, 12 companion contracts, challenging encounters, drag-only casting, sound effects and cohesive animated combat. Start a new expedition to experience the new campaign. The portable ZIP is also available."
+          if ! gh release view v0.3.1 >/dev/null 2>&1; then
+            gh release create v0.3.1 release/Duskbound.exe release/Duskbound-v0.3.1.zip release/SHA256SUMS.txt --target "$GITHUB_SHA" --title "Duskbound v0.3.1 — The Emberlight Update" --notes "Download Duskbound.exe and double-click it to open the game in your default browser. All game assets are bundled; Python, Ollama and internet access are not required. Keep the launcher window open while playing. Unsigned Windows x64 executable; checksum included. New: warmer and quieter original sounds, spacious scrollable atlas with stronger route lines, clearer combat symbols and card effects, no battle Log button, and companion contracts independently randomized and revealed at expedition start. Existing saves are preserved. The portable ZIP is also available."
           else
             echo "Release already exists; new builds are available as workflow artifacts."
           fi
