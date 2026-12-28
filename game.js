@@ -1,7 +1,7 @@
 /* Duskbound: Citadel of Embers — original deterministic deckbuilder engine. */
 (function(root,factory){if(typeof module==="object"&&module.exports)module.exports=factory();else root.Duskbound=factory();})(typeof globalThis!=="undefined"?globalThis:this,function(){
 "use strict";
-const VERSION="0.6.1", MAX_ENERGY=3, FLOORS=16, LANES=5;
+const VERSION="0.7.0", MAX_ENERGY=3, FLOORS=16, LANES=5;
 const POTION_SLOTS=3,POTION_CHANCES=Object.freeze({battle:.35,elite:.65,boss:1});
 const POTIONS=Object.freeze({
  crimson:{name:"Crimson Draught",color:"#ee777c",target:"party",text:"Restore 16 HP to a living party member.",effects:{heal:16}},
@@ -71,6 +71,117 @@ const CARDS={
   prismforge:C("Prismforge",1,"Skill","Gain 2 Might.",{might:2},14,"uncommon"),
   crownward:C("Crownward",2,"Guard","Gain 14 Guard and 1 Aegis.",{block:14,aegis:1},13,"rare")
 };
+
+// Champion-exclusive discoveries. Effects use the unified combat engine, not special-case card scripts.
+// Each tuple: id, title, cost, effects, rarity (c/u/r), illustration reference.
+const HERO_CARD_SETS={
+ vela:[
+  ["bulwarkblade","Rampart Cut",1,{damage:7,block:4},"c","riposte"],
+  ["gildedbrace","Gilded Brace",1,{block:9},"c","plate"],
+  ["watchfire","Watchfire",1,{damage:5,burn:3},"c","flare"],
+  ["defiantbanner","Defiant Banner",1,{block:5,might:1},"c","haven"],
+  ["dawnguard","Dawn Guard",0,{block:3},"c","wing"],
+  ["lioncrest","Lioncrest",1,{block:7,draw:1},"u","resolve"],
+  ["palisade","Living Palisade",1,{block:5,thorns:3},"u","thornwall"],
+  ["blazewall","Blazing Wall",1,{damage:6,block:7,burn:1},"u","molten"],
+  ["laststand","Last Stand",2,{block:15,might:2},"u","bond"],
+  ["judgmentbrand","Judgment Brand",1,{damage:8,mark:4},"u","corrosion"],
+  ["bannerbearer","Banner of the Host",1,{block:6,regen:2},"u","starward"],
+  ["citadelcrown","Crown of the Citadel",2,{block:16,aegis:1},"r","crownward"],
+  ["goldenverdict","Golden Verdict",2,{damage:16,block:8},"r","dawn"],
+  ["sunshards","Sunshard Volley",2,{damage:12,burn:2,all:true},"r","stormsplit"],
+  ["unbrokenvow","Unbroken Vow",2,{block:10,heal:7,regen:3},"r","sanctuary"]
+ ],
+ orren:[
+  ["glassfang","Glass Fang",1,{damage:7,mark:2},"c","prism"],
+  ["shardstep","Shardstep",1,{block:5,draw:1},"c","mirror"],
+  ["glacialreflex","Glacial Reflex",1,{chill:6,weak:1},"c","frostgrip"],
+  ["reflection","Reflected Light",1,{damage:6,might:1},"c","prism"],
+  ["timechip","Time Chip",0,{draw:1,self:1},"c","refraction"],
+  ["glassrain","Glass Rain",1,{damage:7,all:true},"u","pulse"],
+  ["secondvision","Second Vision",1,{draw:3},"u","echo"],
+  ["brokenhour","Broken Hour",1,{chill:7,mark:4},"u","frostlance"],
+  ["shatteredtruth","Shattered Truth",1,{damage:5,vulnerable:2},"u","unmask"],
+  ["mirrorbastion","Mirror Bastion",1,{block:7,aegis:1},"u","stillmirror"],
+  ["prismblade","Prism Blade",1,{damage:9,draw:1},"u","prismforge"],
+  ["crystaltempest","Crystal Tempest",2,{damage:13,mark:3,all:true},"r","stormsplit"],
+  ["frozenmirror","Frozen Mirror",2,{chill:10,weak:2,all:true},"r","frostgrip"],
+  ["lensofages","Lens of Ages",1,{might:3,draw:2},"r","resonance"],
+  ["sundertime","Sunder Time",3,{damage:22,mark:6,vulnerable:2,all:true},"r","fracture"]
+ ],
+ nymm:[
+  ["needlefall","Needlefall",1,{damage:5,poison:3},"c","briar"],
+  ["mossguard","Moss Guard",1,{block:7,heal:2},"c","root"],
+  ["sporebind","Sporebind",1,{poison:5,weak:1},"c","thornbloom"],
+  ["ivyresolve","Ivy Resolve",1,{block:5,regen:2},"c","remedy"],
+  ["thornseed","Thornseed",0,{poison:2},"c","briar"],
+  ["vipercoil","Viper Coil",1,{damage:7,poison:5},"u","briar"],
+  ["bloomshell","Bloom Shell",1,{block:7,thorns:3},"u","thornwall"],
+  ["wildswarm","Wild Swarm",1,{poison:4,all:true},"u","bloom"],
+  ["rootbreaker","Rootbreaker",1,{damage:7,poison:2,vulnerable:1},"u","corrosion"],
+  ["forestbounty","Forest Bounty",1,{heal:5,regen:3},"u","draught"],
+  ["thorncage","Thorn Cage",2,{block:13,thorns:5},"u","thornwall"],
+  ["nightgarden","Night Garden",2,{poison:8,weak:1,all:true},"r","bloom"],
+  ["heartwood","Heartwood",2,{block:8,heal:6,regen:5},"r","phoenix"],
+  ["greenabyss","Green Abyss",2,{damage:14,poison:7,drain:5},"r","soulreap"],
+  ["brambleking","Bramble Sovereign",3,{poison:11,chill:5,all:true},"r","thornbloom"]
+ ],
+ irix:[
+  ["palehook","Pale Hook",1,{damage:7,drain:2},"c","bloodbrand"],
+  ["candleveil","Candle Veil",1,{block:7,regen:1},"c","shroud"],
+  ["mothbites","Moth Bites",1,{damage:5,weak:1,heal:2},"c","omen"],
+  ["brokenprayer","Broken Prayer",0,{self:3,draw:1,energy:1},"c","sacrifice"],
+  ["sanctify","Sanctify",1,{heal:5},"c","lumen"],
+  ["bloodlit","Bloodlit Offering",1,{self:3,might:3},"u","bloodbrand"],
+  ["palechorus","Pale Chorus",1,{damage:6,weak:1,all:true},"u","pulse"],
+  ["saintsrefusal","Saint's Refusal",1,{block:5,aegis:1},"u","stillmirror"],
+  ["quietrite","Quiet Rite",1,{heal:4,regen:4},"u","starward"],
+  ["vesperlash","Vesper Lash",1,{damage:10,drain:4,self:2},"u","requiem"],
+  ["silencebargain","Silence Bargain",0,{self:4,draw:2},"u","hourglass"],
+  ["ashenmercy","Ashen Mercy",2,{damage:18,drain:8},"r","soulreap"],
+  ["lighthouse","Lighthouse of the Lost",2,{heal:7,regen:6},"r","phoenix"],
+  ["soulchorus","Soul Chorus",2,{damage:13,drain:6,all:true},"r","requiem"],
+  ["finalcandle","The Final Candle",1,{self:5,might:4,draw:2},"r","sacrifice"]
+ ],
+ brann:[
+  ["coalstrike","Coal Strike",1,{damage:9,burn:1},"c","hammer"],
+  ["anvilguard","Anvil Guard",1,{block:9},"c","plate"],
+  ["hammerfall","Hammerfall",1,{damage:11},"c","hammer"],
+  ["hotiron","Hot Iron",1,{damage:7,mark:3},"c","corrosion"],
+  ["heatup","Heat Up",1,{might:2},"c","temper"],
+  ["blastfurnace","Blast Furnace",2,{damage:16,burn:5},"u","molten"],
+  ["steelstorm","Steel Storm",2,{damage:12,all:true},"u","stormsplit"],
+  ["emberplate","Emberplate",1,{block:8,thorns:2},"u","thornwall"],
+  ["ironresolve","Iron Resolve",1,{might:2,block:5},"u","temper"],
+  ["hammerbreak","Hammer Break",1,{damage:10,vulnerable:1},"u","corrosion"],
+  ["forgeheart","Forgeheart",1,{block:6,draw:1},"u","resolve"],
+  ["kinganvil","King's Anvil",3,{damage:32,mark:4},"r","voidpierce"],
+  ["pyreengine","Pyre Engine",2,{damage:12,burn:4,all:true},"r","molten"],
+  ["titanbrace","Titan Brace",2,{block:21,might:1},"r","crownward"],
+  ["loadbearing","Load-Bearing",2,{might:5,block:5},"r","temper"]
+ ],
+ selka:[
+  ["quicksting","Quick Sting",0,{damage:4},"c","spark"],
+  ["serum","Crystalline Serum",1,{block:6,draw:1},"c","vial"],
+  ["fizzingmix","Fizzing Mix",1,{damage:6,poison:2},"c","catalyst"],
+  ["elixirjab","Elixir Jab",1,{damage:6,draw:1},"c","spark"],
+  ["steamburst","Steam Burst",1,{damage:5,burn:2,chill:2},"c","frostlance"],
+  ["bottlevolley","Bottle Volley",1,{damage:5,poison:2,all:true},"u","catalyst"],
+  ["acidproof","Acidproof Coat",1,{block:8,regen:2},"u","vial"],
+  ["reactantcoin","Reactant Coin",0,{energy:1,self:2},"u","quicksilver"],
+  ["reagentpack","Reagent Pack",1,{draw:2,energy:1,self:1},"u","hourglass"],
+  ["acidflare","Acid Flare",1,{poison:4,burn:3},"u","hallow"],
+  ["volatiletonic","Volatile Tonic",1,{might:2,draw:1},"u","prismforge"],
+  ["volatileflask","Volatile Flask",2,{damage:12,poison:3,burn:3,all:true},"r","catalyst"],
+  ["perfectdistill","Perfect Distillation",2,{heal:6,block:10,draw:1},"r","draught"],
+  ["chainreactor","Chain Reactor",1,{energy:2,draw:2,self:4},"r","quicksilver"],
+  ["labyrinthbrew","Labyrinth Brew",2,{poison:5,mark:4,chill:5,all:true},"r","thornbloom"]
+ ]
+};
+for(const [hero,rows] of Object.entries(HERO_CARD_SETS))for(const [id,name,cost,effects,rarity,artRef] of rows){
+ const type=effects.damage?"Strike":effects.block?"Guard":"Skill";
+ CARDS[id]={...C(name,cost,type,describe(effects),effects,CARDS[artRef]?.art||12,{c:"common",u:"uncommon",r:"rare"}[rarity]),hero,artRef};
+}
 const HEROES=[
 {id:"vela",name:"Vela",title:"The Brasswarden",tag:"Vanguard",art:0,color:"#e4a95c",hp:76,passive:"At each battle’s start, gain 5 guard.",bonus:{block:5},desc:"An oathbound knight carrying the last spark of a fallen sun. Protect the flame. Break the darkness.",deck:["cleave","cleave","cleave","ward","ward","ward","flare","flare","dawn","resolve"]},
 {id:"orren",name:"Orren",title:"The Glass Oracle",tag:"Arcane",art:1,color:"#73cfef",hp:62,passive:"Start each battle with 1 Might.",bonus:{might:1},desc:"A scholar who sees tomorrow through a thousand splintered reflections. Bend the laws of light.",deck:["prism","prism","prism","mirror","mirror","ward","flare","fracture","refraction","refraction"]},
@@ -161,6 +272,56 @@ const REGENT_REWARDS=[
   {id:"astralcomet",name:"Comet of the Starless Throne",text:"Begin each battle with 5 Might.",kind:"might",amount:5}]
 ].map(row=>row.map(r=>({...r,regent:true})));
 RELICS.push(...REGENT_REWARDS.flat());
+for(const r of RELICS)r.rarity=r.regent||r.id==="eclipse"?"legendary":r.kind==="energy"||r.kind==="roundGuard"?"rare":"common";
+// Named expedition relics. Every entry is backed by an engine trigger, not a cosmetic-only bonus.
+const RELIC_FAMILIES=[
+ ["maxHP","✚",n=>"+"+n+" maximum HP; heal "+n+".",[["Heart of the Red Oak",4],["Gilded Morrow",7],["Bloodstone Reliquary",10]]],
+ ["guard","⬟",n=>"Gain "+n+" Guard when a battle begins.",[["Copper Vambrace",2],["Palisade Shard",4],["Fortress Keystone",6]]],
+ ["might","⚔",n=>"Gain "+n+" Might when a battle begins.",[["Whetstone of Dawn",1],["Briar Warhorn",2]]],
+ ["draw","▤",n=>"Draw "+n+" additional cards on the first turn.",[["White Quill",1],["Cartographer’s Eye",2]]],
+ ["roundGuard","⬟",n=>"Gain "+n+" Guard at the start of every turn.",[["Watchman’s Buckle",1],["Ivory Rampart",3],["Halo of Stone",4]]],
+ ["gold","◈",n=>"Gain "+n+" embers after each victory.",[["Copper Beetle",5],["Lion’s Purse",10],["Merchant’s Seal",14]]],
+ ["heal","✚",n=>"Restore "+n+" HP after each victory.",[["Silverbloom",1],["Amber Bandage",3],["Pilgrim’s Chalice",4]]],
+ ["energy","✦",n=>"Gain "+n+" additional Aether on the first turn.",[["Glass Capacitor",1],["Heart of the Dynamo",2]]],
+ ["aegis","◇",n=>"Gain "+n+" Aegis when a battle starts.",[["Veiled Pearl",1],["Mirror of Kings",2]]],
+ ["thorns","⚜",n=>"Gain "+n+" Thorns when a battle starts.",[["Thorn Circlet",2],["Bramble Collar",3],["Crown of Barbs",4]]],
+ ["startRegen","✚",n=>"Start each battle with "+n+" Renewal.",[["Verdant Bell",2],["Sap Vessel",3],["Evergreen Heart",4]]],
+ ["openingVenom","☠",n=>"Inflict "+n+" Venom on all enemies when a battle starts.",[["Adder Fang",2],["Mire Perfume",3],["Viper Reliquary",4]]],
+ ["openingScorch","♨",n=>"Inflict "+n+" Scorch on all enemies when a battle starts.",[["Cinder Pin",2],["Salamander Scale",3],["Furnace Ember",5]]],
+ ["openingMark","◎",n=>"Mark all enemies for "+n+" at the start of battle.",[["Hunter’s Eye",2],["Crimson Compass",4],["Executioner’s Stamp",6]]],
+ ["openingChill","❄",n=>"Inflict "+n+" Chill on all enemies when a battle starts.",[["Winter Pebble",2],["Frozen Tear",4],["Hailstone Crown",6]]],
+ ["openingFrailty","▼",n=>"Inflict "+n+" Frailty on all enemies when a battle starts.",[["Withered Bone",1],["Silver Manacle",2]]],
+ ["openingExposed","◎",n=>"Inflict "+n+" Exposed on all enemies when a battle starts.",[["Fractured Mask",1],["Splintered Visor",2]]],
+ ["allyGuard","⬟",n=>"All companions gain "+n+" Guard at the start of battle.",[["Bonded Pennant",3],["Guardian’s Leash",5],["Pack Bulwark",7]]],
+ ["allyMight","⚔",n=>"All companions gain "+n+" Might at the start of battle.",[["Onyx Whistle",1],["Warband Standard",2]]],
+ ["allyRegen","✚",n=>"All companions gain "+n+" Renewal at the start of battle.",[["Wildsong Reed",2],["Warden’s Seed",3],["Lantern of Nesting",4]]],
+ ["allyAegis","◇",n=>"All companions gain "+n+" Aegis at the start of battle.",[["Feathered Shield",1],["Twin Moon Charm",2]]],
+ ["roundHeal","✚",n=>"Heal "+n+" HP at the start of each turn after the first.",[["Ivory Stitch",1],["Mending Hourglass",2]]],
+ ["thirdRoundMight","⚔",n=>"Gain "+n+" Might every third turn.",[["Triune Blade",1],["Tempered Metronome",2]]],
+ ["thirdRoundEnergy","✦",n=>"Gain "+n+" Aether every third turn.",[["Silver Escapement",1],["Astral Pendulum",2]]],
+ ["thirdRoundDraw","▤",n=>"Draw "+n+" extra cards every third turn.",[["Raven Ledger",1],["Scribe’s Hourglass",2]]],
+ ["thirdRoundGuard","⬟",n=>"Gain "+n+" Guard every third turn.",[["Hollow Watch",4],["Guardian’s Dial",6],["Fortress Clock",8]]],
+ ["firstCardGuard","⬟",n=>"Gain "+n+" Guard after playing the first card each turn.",[["Linen Wrap",2],["Caldera Shield",3],["Bastion Rune",4]]],
+ ["firstCardDraw","▤",n=>"Draw "+n+" additional card after the first card each turn.",[["Pages of Echoes",1]]],
+ ["firstCardHeal","✚",n=>"Restore "+n+" HP after the first card each turn.",[["Pearl Suture",1],["Moon Thread",2]]],
+ ["thirdCardGuard","⬟",n=>"Gain "+n+" Guard after playing the third card each turn.",[["Third Seal",4],["Triskelion Plate",6],["Knight’s Knot",8]]],
+ ["thirdCardDraw","▤",n=>"Draw "+n+" additional cards after the third card each turn.",[["Triple Bookmark",1],["Scriptorium Key",2]]],
+ ["thirdCardEnergy","✦",n=>"Gain "+n+" Aether after playing the third card each turn.",[["Chain Capacitor",1]]],
+ ["thirdCardMight","⚔",n=>"Gain "+n+" Might after playing the third card each turn.",[["Dancing Sabre",1],["Waltz of Ash",2]]],
+ ["thirdCardHeal","✚",n=>"Heal "+n+" HP after playing the third card each turn.",[["Healer’s Chime",2],["Clover Locket",3],["Mercy Bell",4]]],
+ ["potionEnergy","✦",n=>"Gain "+n+" Aether whenever you drink or throw a potion.",[["Alchemist’s Coil",1],["Effervescent Crucible",2]]],
+ ["potionHeal","✚",n=>"Heal "+n+" HP whenever you use a potion.",[["Mossglass Dropper",2],["Amber Distiller",4],["Necklace of Vials",6]]],
+ ["potionGuard","⬟",n=>"Gain "+n+" Guard whenever you use a potion.",[["Medic’s Flask",4],["Iron Alembic",6],["Crystal Carafe",8]]],
+ ["victoryAllyHeal","✚",n=>"Heal all living companions by "+n+" HP after a victory.",[["Pack Ration",2],["Nest of Embers",4],["Song of Return",6]]],
+ ["flawlessGold","◈",n=>"Gain "+n+" extra embers after a flawless victory.",[["Untarnished Coin",12],["Golden Oath",20],["Perfect Crown",30]]],
+ ["quickGold","◈",n=>"Gain "+n+" extra embers after winning within three turns.",[["Courier’s Token",10],["Swiftstep Medal",16],["Thunder Purse",24]]],
+ ["gainGold","◈",n=>"Gain "+n+" embers immediately on collecting this relic.",[["Buried Satchel",30],["Gem Cache",50],["Royal Signet",70]]]
+];
+for(const [kind,icon,desc,entries] of RELIC_FAMILIES)for(const [i,[name,amount]] of entries.entries()){
+ const id="relic-"+name.toLowerCase().replace(/[^a-z0-9]+/g,"-").replace(/-$/,"");
+ RELICS.push({id,name,kind,amount,icon,rarity:entries.length===1?"rare":i===entries.length-1?"rare":i===0?"common":"uncommon",text:desc(amount)});
+}
+
 const Q=(id,ally,name,first,second)=>({id,ally,name,goal:first.label,metric:first.metric,target:first.target,mode:first.mode,steps:[first,second]});
 const task=(metric,target,label,mode="sum")=>({metric,target,label,mode});
 const QUESTS=[
@@ -229,8 +390,9 @@ const POOL=Object.keys(CARDS);
 function rng(s){s.rng=(Math.imul(s.rng,1664525)+1013904223)>>>0;return s.rng/4294967296;}
 function pick(s,a){return a[Math.floor(rng(s)*a.length)];}
 function shuffle(s,a){for(let i=a.length-1;i>0;i--){const j=Math.floor(rng(s)*(i+1));[a[i],a[j]]=[a[j],a[i]];}return a;}
-const NEW_CARDS=["thornwall","corrosion","frostlance","unmask","bloodbrand","stillmirror","starward","hourglass","stormsplit","thornbloom","soulreap","phoenix","voidpierce","frostgrip","prismforge","crownward"];
-function cardOffer(s,n=3){const featured=pick(s,NEW_CARDS);return shuffle(s,[featured,...shuffle(s,POOL.filter(id=>id!==featured)).slice(0,n-1)]);}
+function cardPool(s,rarity){return POOL.filter(id=>(!CARDS[id].hero||CARDS[id].hero===s.heroId)&&(!rarity||CARDS[id].rarity===rarity));}
+function cardOffer(s,n=3){const pool=cardPool(s);if(n<=0||pool.length===0)return [];const featured=pick(s,pool.filter(id=>CARDS[id].hero===s.heroId));const chosen=featured?[featured]:[];return shuffle(s,[...chosen,...shuffle(s,pool.filter(id=>id!==featured)).slice(0,n-chosen.length)]);}
+function rareCard(s,rarity){const pool=cardPool(s,rarity),exclusive=pool.filter(id=>CARDS[id].hero===s.heroId);return pick(s,rng(s)<.5&&exclusive.length?exclusive:pool);}
 function encounter(s,pool,key,exclude=[]){
  const bags=s.encounterBags??={},valid=new Set(pool.map(x=>x.id));let bag=(bags[key]||[]).filter(id=>valid.has(id));
  let i=bag.findIndex(id=>!exclude.includes(id));if(i<0){bag=shuffle(s,[...valid]);if(bag.length>1&&bag[0]===s.lastEncounter?.[key])bag.push(bag.shift());i=bag.findIndex(id=>!exclude.includes(id));}
@@ -306,13 +468,15 @@ function canEnter(s,node){if(s.phase!=="map"||node.row!==s.floor)return false;co
 function relicSum(s,kind){return s.relics.map(id=>RELICS.find(r=>r.id===id)).filter(r=>r?.kind===kind).reduce((a,r)=>a+r.amount,0);}
 function available(s){return s.map[s.floor]?.filter(n=>canEnter(s,n))||[];}
 function regularRelics(s){return RELICS.filter(r=>r.id!=="eclipse"&&!r.regent&&!s.relics.includes(r.id));}
+function shopRelicStock(s){return shuffle(s,regularRelics(s)).slice(0,3).map(r=>r.id);}
+function relicPrice(id){const r=RELICS.find(r=>r.id===id);return r&&!r.regent&&r.id!=="eclipse"?({common:55,uncommon:80,rare:110}[r.rarity]||55):Infinity;}
 function enter(s,id){
  const node=s.map.flat().find(n=>n.id===id);if(!node||!canEnter(s,node))return false;
  s.path.push(id);s.room=node;s.history.push("Act "+((s.act||0)+1)+" · "+TYPES[node.type].name+" · chamber "+(s.floor+1));
  if(["battle","elite","boss"].includes(node.type)){beginBattle(s,node.type);return true;}
  if(!s.explored.includes(node.type))s.explored.push(node.type);advance(s,"explore",s.explored.length);
  if(node.type==="camp")s.phase="camp";
- if(node.type==="shop"){s.phase="shop";s.shopPurged=false;s.shop=cardOffer(s,4);}
+ if(node.type==="shop"){s.phase="shop";s.shopPurged=false;s.shop=cardOffer(s,4);s.shopRelics=shopRelicStock(s);}
  if(node.type==="cache"){s.phase="cache";s.cache=pick(s,regularRelics(s))?.id||null;}
  if(node.type==="event"){s.phase="event";const pool=EVENTS.filter(x=>actData(s).events.includes(x.id)),fresh=pool.filter(x=>!s.eventHistory.includes(x.id));s.event=pick(s,fresh.length?fresh:pool).id;s.eventHistory.push(s.event);}
  if(node.type==="loom"){s.phase="loom";s.event=LOOMS[s.act||0].id;}
@@ -320,7 +484,7 @@ function enter(s,id){
 }
 function retireFallen(s){
  const fallen=s.fallenAllies??=[];
- for(const a of s.allies.filter(x=>x.hp<=0))if(!fallen.includes(a.id)){fallen.push(a.id);s.history.push(displayName(s,a.uid)+" fell in combat and will not return.");}
+ for(const a of s.allies.filter(x=>x.hp<=0))if(!fallen.includes(a.id)){fallen.push(a.id);s.history.push(displayName(s,a.uid)+" fell in combat. A Sanctum can restore them.");}
  s.allies=s.allies.filter(a=>a.hp>0&&!fallen.includes(a.id));
  s.pendingAllies=(s.pendingAllies||[]).filter(id=>!fallen.includes(id));
 }
@@ -331,19 +495,19 @@ function beginBattle(s,type){
   const [a]=makeParty([id]);if(a){s.allies.push(a);(s.boons??=[]).push(ALLIES.find(x=>x.id===id).name);s.history.push(ALLIES.find(x=>x.id===id).name+" joins the party.");}
  }
  const h=hero(s),tier=s.floor,act=s.act||0,realm=actData(s),scale=7+Math.floor(tier/3)*3+act*5;
- for(const a of s.allies){Object.assign(a,{block:0,might:0,vulnerable:0,mark:0,chill:0,thorns:0,regen:0,aegis:0});}
+ for(const a of s.allies){Object.assign(a,{block:relicSum(s,"allyGuard"),might:relicSum(s,"allyMight"),vulnerable:0,mark:0,chill:0,thorns:0,regen:relicSum(s,"allyRegen"),aegis:relicSum(s,"allyAegis")});}
  let foes;
  if(type==="boss")foes=[realm.regent];
  else if(type==="elite")foes=[encounter(s,realm.elites,realm.id+"-elite")];
  else {const first=encounter(s,realm.normal,realm.id+"-lead");foes=[first];if(tier>=5&&rng(s)<.37+act*.035)foes.push(encounter(s,realm.normal,realm.id+"-support",[first.id]));}
  const enemies=foes.map((e,i)=>{const hp=e.hp+(type==="boss"?act*5:scale+(type==="elite"?5:0)),power=1+Math.floor(tier/4)+act+(type==="elite"?2:type==="boss"?2:0),scaled=p=>p.map(([k,v])=>[k,v+((k==="attack"||k==="guard")?power:0)]);
-  return {id:e.id,uid:"e"+i,name:e.name,art:e.art,rank:type,hp,maxHp:hp,block:0,poison:h.bonus.poison||0,burn:0,weak:0,vulnerable:0,mark:0,chill:0,thorns:0,aegis:0,regen:0,pattern:scaled(e.patterns),frenzy:e.frenzy?scaled(e.frenzy):null,step:0};
+  return {id:e.id,uid:"e"+i,name:e.name,art:e.art,rank:type,hp,maxHp:hp,block:0,poison:(h.bonus.poison||0)+relicSum(s,"openingVenom"),burn:relicSum(s,"openingScorch"),weak:relicSum(s,"openingFrailty"),vulnerable:relicSum(s,"openingExposed"),mark:relicSum(s,"openingMark"),chill:relicSum(s,"openingChill"),thorns:0,aegis:0,regen:0,pattern:scaled(e.patterns),frenzy:e.frenzy?scaled(e.frenzy):null,step:0};
  });
- s.battle={enemies,turn:1,energy:MAX_ENERGY+(h.bonus.energy||0)+relicSum(s,"energy")+relicSum(s,"roundEnergy"),block:(h.bonus.block||0)+relicSum(s,"guard")+relicSum(s,"roundGuard"),might:(h.bonus.might||0)+relicSum(s,"might")+s.relics.reduce((n,id)=>n+(RELICS.find(r=>r.id===id)?.bonusMight||0),0),aegis:relicSum(s,"aegis"),thorns:relicSum(s,"thorns"),regen:0,vulnerable:0,chill:0,mark:0,draw:shuffle(s,s.deck.map(c=>({...c}))),discard:[],hand:[],target:enemies[0].uid,log:["The chamber stirs. Your move."],fx:[],roundDamage:0,roundGuard:0,roundCards:0,lostHP:0};s.phase="battle";draw(s,5+relicSum(s,"draw")+relicSum(s,"roundDraw"));
+ s.battle={enemies,turn:1,energy:MAX_ENERGY+(h.bonus.energy||0)+relicSum(s,"energy")+relicSum(s,"roundEnergy"),block:(h.bonus.block||0)+relicSum(s,"guard")+relicSum(s,"roundGuard"),might:(h.bonus.might||0)+relicSum(s,"might")+s.relics.reduce((n,id)=>n+(RELICS.find(r=>r.id===id)?.bonusMight||0),0),aegis:relicSum(s,"aegis"),thorns:relicSum(s,"thorns"),regen:relicSum(s,"startRegen"),vulnerable:0,chill:0,mark:0,draw:shuffle(s,s.deck.map(c=>({...c}))),discard:[],hand:[],target:enemies[0].uid,log:["The chamber stirs. Your move."],fx:[],roundDamage:0,roundGuard:0,roundCards:0,lostHP:0};s.phase="battle";draw(s,5+relicSum(s,"draw")+relicSum(s,"roundDraw"));
 }
 function draw(s,n){const b=s.battle;for(let i=0;i<n;i++){if(b.hand.length>=10)break;if(!b.draw.length){if(!b.discard.length)break;b.draw=shuffle(s,b.discard.splice(0));}b.hand.push(b.draw.pop());}}
 function cardData(card){const base=CARDS[card.id];if(!card.up)return base;const e={...base.effects};for(const key of ["damage","block"])if(e[key])e[key]+=3;for(const key of ["poison","burn","heal","mark","chill","regen","thorns","drain"])if(e[key])e[key]+=2;for(const key of ["weak","vulnerable"])if(e[key])e[key]++;if(!["damage","block","poison","burn","heal","mark","chill","regen","thorns","drain","weak","vulnerable"].some(k=>e[k])){if(e.draw)e.draw++;else if(e.energy)e.energy++;else if(e.might)e.might++;else if(e.aegis)e.aegis++;}return {...base,name:base.name+" +",effects:e,text:describe(e)};}
-function describe(e){const all=e.all?" to all":"";return [e.damage&&"Deal "+e.damage+" damage"+all,e.block&&"Gain "+e.block+" Guard",e.poison&&"Apply "+e.poison+" Venom"+all,e.burn&&"Apply "+e.burn+" Scorch"+all,e.weak&&"Apply "+e.weak+" Frailty"+all,e.vulnerable&&"Apply "+e.vulnerable+" Exposed"+all,e.mark&&"Apply "+e.mark+" Mark"+all,e.chill&&"Apply "+e.chill+" Chill"+all,e.thorns&&"Gain "+e.thorns+" Thorns",e.aegis&&"Gain "+e.aegis+" Aegis",e.regen&&"Gain "+e.regen+" Renewal",e.drain&&"Drain up to "+e.drain+" HP",e.heal&&"Heal "+e.heal+" HP",e.draw&&"Draw "+e.draw,e.energy&&"Gain "+e.energy+" Aether",e.might&&"Gain "+e.might+" Might",e.self&&"Lose "+e.self+" HP"].filter(Boolean).join(". ")+ ".";}
+function describe(e){const all=e.all?" to all":"";return [e.damage&&"Deal "+e.damage+" damage"+all,e.block&&"Gain "+e.block+" Guard",e.poison&&"Apply "+e.poison+" Venom"+all,e.burn&&"Apply "+e.burn+" Scorch"+all,e.weak&&"Apply "+e.weak+" Frailty"+all+all,e.vulnerable&&"Apply "+e.vulnerable+" Exposed"+all+all,e.mark&&"Apply "+e.mark+" Mark"+all+all,e.chill&&"Apply "+e.chill+" Chill"+all+all,e.thorns&&"Gain "+e.thorns+" Thorns",e.aegis&&"Gain "+e.aegis+" Aegis",e.regen&&"Gain "+e.regen+" Renewal",e.drain&&"Drain up to "+e.drain+" HP",e.heal&&"Heal "+e.heal+" HP",e.draw&&"Draw "+e.draw,e.energy&&"Gain "+e.energy+" Aether",e.might&&"Gain "+e.might+" Might",e.self&&"Lose "+e.self+" HP"].filter(Boolean).join(". ")+ ".";}
 function alive(b){return b.enemies.filter(e=>e.hp>0);}
 function hitPower(target,n){n=Math.max(0,n);if(!n)return 0;return Math.floor((n+(target.mark||0))*(target.vulnerable>0?1.25:1));}
 function damage(e,n){if(n<=0)return 0;if(e.aegis>0){e.aegis--;return 0;}const before=e.hp,impact=hitPower(e,n);e.mark=0;const blocked=Math.min(e.block,impact);e.block-=blocked;e.hp=Math.max(0,e.hp-(impact-blocked));return before-e.hp;}
@@ -370,11 +534,22 @@ function hurtParty(s,uid,amount,source,kind="enemyAttack",ignoreGuard=false){
  const b=s.battle,a=partyUnit(s,uid),unit=a||b;let impact=Math.max(0,amount),blocked=0;
  if(!ignoreGuard){if(impact>0&&unit.aegis>0){unit.aegis--;fx(s,source,uid,"aegis",impact);return 0;}blocked=Math.min(unit.block,impact);unit.block-=blocked;advance(s,"blocked",blocked);}
  const before=a?a.hp:s.hp,lost=Math.min(before,impact-blocked);if(a)a.hp=Math.max(0,a.hp-lost);else{s.hp=Math.max(0,s.hp-lost);b.lostHP+=lost;}
- fx(s,source,uid,lost?kind:"guard",lost||blocked);if(a&&a.hp===0){fx(s,source,uid,"fallen",0);note(s,displayName(s,uid)+" has fallen permanently.");}
+ fx(s,source,uid,lost?kind:"guard",lost||blocked);if(a&&a.hp===0){fx(s,source,uid,"fallen",0);note(s,displayName(s,uid)+" has fallen. Restore them at a Sanctum.");}
  return lost;
 }
 function reflectToEnemy(s,e,uid,value){if(!value||e.hp<=0)return;const before=e.hp;e.hp=Math.max(0,e.hp-value);dealt(s,before-e.hp);fx(s,uid,e.uid,"thorns",before-e.hp);}
 function healUnit(s,uid,value){if(uid==="hero")return healHero(s,value);const a=partyUnit(s,uid);if(!a)return 0;const before=a.hp;a.hp=Math.min(a.maxHp,a.hp+value);advance(s,"healed",a.hp-before);return a.hp-before;}
+function relicGuard(s,n){if(n>0){const b=s.battle;b.block+=n;b.roundGuard+=n;advance(s,"roundGuard",b.roundGuard);fx(s,"hero","hero","guard",n);}}
+function relicHeal(s,n){if(n>0&&s.hp>0){const healed=healHero(s,n);if(healed)fx(s,"hero","hero","heal",healed);}}
+function relicCardTrigger(s){
+ const b=s.battle;if(s.hp<=0)return;
+ if(b.roundCards===1){relicGuard(s,relicSum(s,"firstCardGuard"));relicHeal(s,relicSum(s,"firstCardHeal"));draw(s,relicSum(s,"firstCardDraw"));}
+ if(b.roundCards===3){
+  relicGuard(s,relicSum(s,"thirdCardGuard"));relicHeal(s,relicSum(s,"thirdCardHeal"));
+  draw(s,relicSum(s,"thirdCardDraw"));const a=relicSum(s,"thirdCardEnergy"),m=relicSum(s,"thirdCardMight");
+  if(a){b.energy+=a;fx(s,"hero","hero","buff",a);}if(m){b.might+=m;fx(s,"hero","hero","buff",m);}
+ }
+}
 function play(s,uid,targetId){
  if(s.phase!=="battle")return false;const b=s.battle,index=b.hand.findIndex(c=>c.uid===uid);if(index<0)return false;const c=b.hand[index],data=cardData(c),e=data.effects,kind=targetKind(c);
  const allowed=legalTargets(s,uid);if(!allowed.includes(targetId))return false;
@@ -395,7 +570,7 @@ function play(s,uid,targetId){
  if(e.might){if(recipient)recipient.might+=e.might;else b.might+=e.might;}
  if(e.might||(!e.block&&!e.heal&&!e.aegis&&!e.regen&&!e.thorns&&!targets.length&&!e.self))fx(s,"hero",recipient?.uid||"hero","buff",e.might||e.energy||0);
  if(e.draw)draw(s,e.draw);
- b.discard.push(c);
+ b.discard.push(c);relicCardTrigger(s);
  if(kind==="enemy"&&alive(b).some(t=>t.uid===targetId))b.target=targetId;
  note(s,data.name+" → "+(e.all?"All enemies":displayName(s,targetId))+" · "+describe(e));
  if(!alive(b).some(t=>t.uid===b.target))b.target=alive(b)[0]?.uid||null;
@@ -471,11 +646,12 @@ function usePotion(s,slot,target){
    for(const [key,trace] of [["poison","venom"],["chill","chill"],["weak","frailty"]])if(e[key]&&t.hp>0){t[key]=(t[key]||0)+e[key];advance(s,"afflict",e[key]);fx(s,"hero",t.uid,trace,e[key]);}
   }
  }
+ if(s.hp>0){const bonus=relicSum(s,"potionEnergy");if(bonus){b.energy+=bonus;fx(s,"hero","hero","buff",bonus);}relicHeal(s,relicSum(s,"potionHeal"));relicGuard(s,relicSum(s,"potionGuard"));}
  note(s,p.name+" used · "+(target==="all"?"All enemies":displayName(s,target)));
  if(!alive(b).some(t=>t.uid===b.target))b.target=alive(b)[0]?.uid||null;
  check(s);return true;
 }
-function energyCapacity(s){return MAX_ENERGY+relicSum(s,"roundEnergy")+(s.battle?.turn===1?(hero(s).bonus.energy||0)+relicSum(s,"energy"):0);}
+function energyCapacity(s){return MAX_ENERGY+relicSum(s,"roundEnergy")+(s.battle?.turn===1?(hero(s).bonus.energy||0)+relicSum(s,"energy"):0)+(s.battle?.turn%3===0?relicSum(s,"thirdRoundEnergy"):0);}
 function recordRegent(s){
  const act=s.act||0,regent=actData(s).regent;
  if(!(s.regentsDefeated??=[]).includes(regent.id)){s.regentsDefeated.push(regent.id);advance(s,"regents");s.history.push(regent.name+" defeated.");}
@@ -487,9 +663,10 @@ function check(s){
  if(s.hp<=0){s.hp=0;s.phase="defeat";return;}
  if(!alive(s.battle).length){
   s.victories++;if(s.battle.lostHP===0)advance(s,"flawless");if(s.battle.turn<=3)advance(s,"swift");if(s.room.type==="elite")advance(s,"elites");
-  const award=(s.room.type==="boss"?90:s.room.type==="elite"?50:28)+(s.act||0)*6+relicSum(s,"gold");s.gold+=award;healHero(s,(hero(s).bonus.victoryHeal||0)+relicSum(s,"heal"));
+  const award=(s.room.type==="boss"?90:s.room.type==="elite"?50:28)+(s.act||0)*6+relicSum(s,"gold")+(s.battle.lostHP===0?relicSum(s,"flawlessGold"):0)+(s.battle.turn<=3?relicSum(s,"quickGold"):0);s.gold+=award;healHero(s,(hero(s).bonus.victoryHeal||0)+relicSum(s,"heal"));
+  const allyHeal=relicSum(s,"victoryAllyHeal");if(allyHeal)for(const a of s.allies)if(a.hp>0)healUnit(s,a.uid,allyHeal);
   if(s.room.type==="boss"){recordRegent(s);if(s.reward){s.reward.gold=award;s.reward.potion=rollPotion(s);}return;}
-  s.reward={gold:award,cards:cardOffer(s),relic:s.room.type==="elite"?pick(s,regularRelics(s))?.id:null,potion:rollPotion(s)};s.phase="reward";
+  s.reward={gold:award,cards:cardOffer(s),relic:s.room.type==="elite"||rng(s)<.12?(pick(s,regularRelics(s))?.id||null):null,potion:rollPotion(s)};s.phase="reward";
  }
 }
 function chooseRegent(s,id){
@@ -524,17 +701,36 @@ function endTurn(s){
  // Exposed on the party lasts until an enemy phase has been survived; Chill persists until an attack.
  for(const unit of [b,...s.allies])if(priorExposure.get(unit)>0&&unit.vulnerable>0)unit.vulnerable--;
  check(s);if(s.phase!=="battle")return true;
- b.turn++;b.energy=MAX_ENERGY+relicSum(s,"roundEnergy");b.block=relicSum(s,"roundGuard");b.roundCards=0;b.roundGuard=0;b.roundDamage=0;for(const a of s.allies)a.block=0;for(const [uid,u] of [["hero",b],...s.allies.map(a=>[a.uid,a])])if(u.regen>0){const healed=healUnit(s,uid,u.regen);u.regen--;if(healed)fx(s,uid,uid,"heal",healed);}draw(s,5+relicSum(s,"roundDraw"));if(!alive(b).some(e=>e.uid===b.target))b.target=alive(b)[0]?.uid||null;note(s,"Round "+b.turn+" · your move.");return true;
+ b.turn++;const third=b.turn%3===0;b.energy=MAX_ENERGY+relicSum(s,"roundEnergy")+(third?relicSum(s,"thirdRoundEnergy"):0);b.block=relicSum(s,"roundGuard")+(third?relicSum(s,"thirdRoundGuard"):0);if(third)b.might+=relicSum(s,"thirdRoundMight");relicHeal(s,relicSum(s,"roundHeal"));b.roundCards=0;b.roundGuard=0;b.roundDamage=0;for(const a of s.allies)a.block=0;for(const [uid,u] of [["hero",b],...s.allies.map(a=>[a.uid,a])])if(u.regen>0){const healed=healUnit(s,uid,u.regen);u.regen--;if(healed)fx(s,uid,uid,"heal",healed);}draw(s,5+relicSum(s,"roundDraw")+(third?relicSum(s,"thirdRoundDraw"):0));if(!alive(b).some(e=>e.uid===b.target))b.target=alive(b)[0]?.uid||null;note(s,"Round "+b.turn+" · your move.");return true;
 }
 function addCard(s,id){if(!CARDS[id])return false;s.deck.push({id,uid:s.nextUid++,up:false});advance(s,"cards");return true;}
-function grantRelic(s,id){const r=RELICS.find(r=>r.id===id);if(!r||s.relics.includes(id))return false;s.relics.push(id);advance(s,"relics");if(r.kind==="maxHP"){s.maxHp+=r.amount;healHero(s,r.amount);}return true;}
+function grantRelic(s,id){const r=RELICS.find(r=>r.id===id);if(!r||s.relics.includes(id))return false;s.relics.push(id);advance(s,"relics");if(r.kind==="maxHP"){s.maxHp+=r.amount;healHero(s,r.amount);}if(r.kind==="gainGold")s.gold+=r.amount;return true;}
 function leave(s){const was=s.room?.type;s.floor++;s.room=null;s.battle=null;s.reward=null;s.event=null;s.phase=s.hp<=0?"defeat":was==="boss"?"victory":"map";return true;}
 function reward(s,id=null){if(s.phase!=="reward")return false;if(id&&!s.reward.cards.includes(id))return false;if(id)addCard(s,id);if(s.reward.relic)grantRelic(s,s.reward.relic);if(s.room?.type==="boss"){recordRegent(s);return true;}return leave(s);}
 function rest(s){if(s.phase!=="camp")return false;healHero(s,Math.ceil(s.maxHp*.25));for(const a of s.allies.filter(a=>a.hp>0)){const old=a.hp;a.hp=Math.min(a.maxHp,a.hp+Math.ceil(a.maxHp*.5));advance(s,"healed",a.hp-old);}return leave(s);}
+function revivableAllies(s){
+ if(s.phase!=="camp"||s.hp<=0)return [];
+ const occupied=new Set([...s.allies.filter(a=>a.hp>0).map(a=>a.id),...(s.pendingAllies||[])]);
+ if(occupied.size>=2)return [];
+ return ALLIES.filter(a=>(s.fallenAllies||[]).includes(a.id)&&!occupied.has(a.id));
+}
+function revive(s,id){
+ if(!revivableAllies(s).some(a=>a.id===id))return false;
+ const [ally]=makeParty([id]);ally.hp=Math.ceil(ally.maxHp*.5);
+ s.fallenAllies=s.fallenAllies.filter(x=>x!==id);s.pendingAllies=(s.pendingAllies||[]).filter(x=>x!==id);
+ s.allies=s.allies.filter(a=>a.hp>0&&a.id!==id);s.allies.push(ally);
+ s.history.push(displayName(s,ally.uid)+" restored at a Sanctum ("+ally.hp+"/"+ally.maxHp+" HP).");
+ return leave(s);
+}
 function upgrade(s,uid){if(s.phase!=="camp")return false;const c=s.deck.find(c=>c.uid===uid&&!c.up);if(!c)return false;c.up=true;advance(s,"upgrades");return leave(s);}
 function purge(s,uid){if(!["camp","shop"].includes(s.phase)||s.gold<30||s.deck.length<=8||(s.phase==="shop"&&s.shopPurged))return false;const i=s.deck.findIndex(c=>c.uid===uid);if(i<0)return false;s.gold-=30;s.deck.splice(i,1);if(s.phase==="camp")return leave(s);s.shopPurged=true;return true;}
 function attune(s){if(s.phase!=="camp")return false;s.maxHp+=3;healHero(s,3);return leave(s);}
 function buy(s,id){if(s.phase!=="shop"||!s.shop.includes(id)||s.gold<45)return false;s.gold-=45;addCard(s,id);s.shop=s.shop.filter(x=>x!==id);return true;}
+function buyRelic(s,id){
+ const stock=s.shopRelics||[],price=relicPrice(id);
+ if(s.phase!=="shop"||!stock.includes(id)||s.relics.includes(id)||!Number.isFinite(price)||s.gold<price)return false;
+ s.gold-=price;grantRelic(s,id);s.shopRelics=stock.filter(x=>x!==id);return true;
+}
 function claim(s){if(s.phase!=="cache")return false;if(s.cache)grantRelic(s,s.cache);else s.gold+=30;return leave(s);}
 function exitShop(s){if(s.phase!=="shop")return false;return leave(s);}
 function eventData(s){return LOOMS.find(e=>e.id===s.event)||EVENTS.find(e=>e.id===s.event);}
@@ -546,17 +742,17 @@ function applyEffects(s,e,changes){
  if(e.maxHp){s.maxHp=Math.max(15,s.maxHp+e.maxHp);s.hp=Math.min(s.hp,s.maxHp);changes.push((e.maxHp>0?"+":"")+e.maxHp+" max HP");}
  if(e.hp){s.hp=Math.max(0,s.hp+e.hp);changes.push(e.hp+" HP");}
  if(e.heal||e.healFraction){const actual=healHero(s,e.heal||Math.ceil(s.maxHp*e.healFraction));changes.push("+"+actual+" HP");}
- for(const rarity of ["rare","uncommon"])if(e[rarity])for(let n=0;n<Number(e[rarity]);n++){const id=pick(s,POOL.filter(id=>CARDS[id].rarity===rarity));addCard(s,id);changes.push("+"+CARDS[id].name);}
+ for(const rarity of ["rare","uncommon"])if(e[rarity])for(let n=0;n<Number(e[rarity]);n++){const id=rareCard(s,rarity);addCard(s,id);changes.push("+"+CARDS[id].name);}
  if(e.upgrade)for(let n=0;n<e.upgrade;n++){const c=pick(s,s.deck.filter(x=>!x.up));if(c){c.up=true;advance(s,"upgrades");changes.push("Tempered "+CARDS[c.id].name);}}
  if(e.remove)for(let n=0;n<e.remove&&s.deck.length>8;n++){const basics=s.deck.filter(x=>CARDS[x.id].rarity==="common");const c=pick(s,basics.length?basics:s.deck);if(c){s.deck=s.deck.filter(x=>x.uid!==c.uid);changes.push("Removed "+CARDS[c.id].name);}}
  if(e.relic||e.eclipse){const id=e.eclipse?"eclipse":pick(s,regularRelics(s))?.id;if(id&&grantRelic(s,id))changes.push("Relic: "+RELICS.find(r=>r.id===id).name);else{s.gold+=25;changes.push("+25 embers");}}
 }
 function chooseEvent(s,i){if(!canChoose(s,i))return false;const event=eventData(s),choice=event.choices[i],changes=[],oldCards=new Set(s.deck.map(c=>c.uid)),oldRelics=new Set(s.relics);applyEffects(s,choice.effects,changes);if(s.phase==="event")advance(s,"events");s.history.push(event.name+" — "+choice.name+(changes.length?": "+changes.join(" · "):""));s.eventResult={name:event.name,choice:choice.name,changes:changes.length?changes:["No change."],items:[...s.deck.filter(c=>!oldCards.has(c.uid)).map(c=>({kind:"card",card:{...c}})),...s.relics.filter(id=>!oldRelics.has(id)).map(id=>({kind:"relic",id}))]};return leave(s);}
-function validSave(s){return !!(s&&[VERSION,"0.6.0","0.5.0","0.4.0","0.3.1","0.3.0","0.2.1","0.2.0","0.1.0"].includes(s.version)&&HEROES.some(h=>h.id===s.heroId)&&Array.isArray(s.deck)&&s.deck.every(c=>CARDS[c.id])&&Array.isArray(s.map)&&Array.isArray(s.path)&&["map","battle","reward","regent","camp","shop","cache","event","loom","victory","defeat"].includes(s.phase)&&Number.isFinite(s.hp)&&s.hp>=0);}
+function validSave(s){return !!(s&&[VERSION,"0.6.1","0.6.0","0.5.0","0.4.0","0.3.1","0.3.0","0.2.1","0.2.0","0.1.0"].includes(s.version)&&HEROES.some(h=>h.id===s.heroId)&&Array.isArray(s.deck)&&s.deck.every(c=>CARDS[c.id])&&Array.isArray(s.map)&&Array.isArray(s.path)&&["map","battle","reward","regent","camp","shop","cache","event","loom","victory","defeat"].includes(s.phase)&&Number.isFinite(s.hp)&&s.hp>=0);}
 function migrateSave(s){
  if(!validSave(s))return null;
  if(!Array.isArray(s.allies))s.allies=[];
- if(![VERSION,"0.6.0","0.5.0","0.4.0","0.3.1","0.3.0"].includes(s.version)){
+ if(![VERSION,"0.6.1","0.6.0","0.5.0","0.4.0","0.3.1","0.3.0"].includes(s.version)){
   for(let i=0;i<s.map.length;i++)for(const n of s.map[i]){n.x=s.map[i].length===1?50:9+(n.col/(s.map[i].length-1))*82;n.y=0;n.next=(s.map[i+1]||[]).filter(m=>m.type==="boss"||Math.abs(n.col-m.col)<=1).map(m=>m.id);}
   s.quests=s.allies.length?[]:makeQuests(s);s.boons=[];s.eventHistory=[];s.explored=[];
   if(s.battle){Object.assign(s.battle,{fx:[],roundCards:0,roundGuard:0,roundDamage:0,lostHP:0});}
@@ -581,8 +777,9 @@ function migrateSave(s){
   }
   for(const action of s.battle.fx||[])if(action.kind==="spell")action.kind="strike";
  }
+ if(s.phase==="shop"&&!Array.isArray(s.shopRelics))s.shopRelics=shopRelicStock(s);
  retireFallen(s);
  s.version=VERSION;return s;
 }
-return {VERSION,FLOORS,LANES,POTIONS,POTION_SLOTS,POTION_CHANCES,potionChance,potionTargets,usePotion,discardPotion,claimPotion,energyCapacity,CARDS,HEROES,ALLIES,ENEMIES,ELITES,ALL_ENEMIES,ACTS,actData,REGENT_REWARDS,TYPES,RELICS,QUESTS,QUEST_PROGRESS:questProgress,EVENTS,LOOM,LOOMS,createRun,seedValue,makeParty,hero,available,canEnter,enter,cardData,describe,play,selectTarget,intent,enraged,attackPower,intentTarget,allyIntent,displayName,targetKind,legalTargets,endTurn,reward,chooseRegent,rest,upgrade,purge,attune,buy,claim,exitShop,eventData,canChoose,chooseEvent,questDef,validSave,migrateSave};
+return {VERSION,FLOORS,LANES,POTIONS,POTION_SLOTS,POTION_CHANCES,potionChance,potionTargets,usePotion,discardPotion,claimPotion,energyCapacity,CARDS,HEROES,ALLIES,ENEMIES,ELITES,ALL_ENEMIES,ACTS,actData,REGENT_REWARDS,TYPES,RELICS,QUESTS,QUEST_PROGRESS:questProgress,EVENTS,LOOM,LOOMS,createRun,seedValue,makeParty,hero,available,canEnter,enter,cardData,describe,play,selectTarget,intent,enraged,attackPower,intentTarget,allyIntent,displayName,targetKind,legalTargets,endTurn,reward,chooseRegent,rest,revivableAllies,revive,upgrade,purge,attune,buy,buyRelic,relicPrice,claim,exitShop,eventData,canChoose,chooseEvent,questDef,validSave,migrateSave};
 });

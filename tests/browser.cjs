@@ -133,5 +133,15 @@ async function drag(page,card,target,valid){
  assert.equal(await page.locator(".enemy .intent-label").textContent(),"Attack");
  await drag(page,page.locator('.hand [data-card-uid="1111"]'),page.locator('[data-drop-target="e0"]'),true);assert.equal((await state()).battle.enemies[0].hp,91);assert.equal((await state()).battle.might,4);assert.equal((await state()).battle.focus,undefined);
  await page.screenshot({path:path.join(root,"test-artifacts","unified-damage.png")});
+ // Expanded relic vendors, hero-specific cards and Sanctum resurrection.
+ await resume(()=>{const s=Duskbound.createRun("orren",77);s.gold=500;const node=Duskbound.available(s)[0];node.type="shop";Duskbound.enter(s,node.id);localStorage.setItem("duskbound-run",JSON.stringify(s));});
+ assert.equal(await page.locator(".market-relic").count(),3);assert.ok(await page.evaluate(()=>JSON.parse(localStorage.getItem("duskbound-run")).shop.some(id=>Duskbound.CARDS[id].hero==="orren")));
+ await until(page,()=>[...document.querySelectorAll(".market-relic img")].every(x=>x.complete&&x.naturalWidth>0));await fits(page,".market-relic,.reward-grid .card,.relic-market,.shop-screen .centered");
+ await page.screenshot({path:path.join(root,"test-artifacts","treasury-shop.png")});
+ const relicId=await page.locator(".market-relic").first().getAttribute("data-relic");await page.locator(".market-relic").first().click();assert.ok((await state()).relics.includes(relicId));assert.equal(await page.locator(".market-relic").count(),2);
+ await page.getByRole("button",{name:/Leave bazaar/}).click();
+ await resume(()=>{const s=Duskbound.createRun("vela",13);const node=Duskbound.available(s)[0];node.type="camp";Duskbound.enter(s,node.id);s.fallenAllies=["fox"];localStorage.setItem("duskbound-run",JSON.stringify(s));});
+ await page.getByRole("button",{name:/Rekindle/}).click();await page.screenshot({path:path.join(root,"test-artifacts","rekindle.png")});
+ await page.getByRole("button",{name:/Revive Ember Fox/}).click();assert.equal((await state()).phase,"map");assert.equal((await state()).allies[0].id,"fox");assert.equal((await state()).allies[0].hp,11);assert.deepEqual((await state()).fallenAllies,[]);
  assert.deepEqual(errors,[]);console.log("New campaign: seed, ascending map, no-click casting, drag, sound, companion recruitment, support, event, Loom, save and viewport tests, elite artwork, shield UI, status tooltip, delayed recruitment, and persisted reward reveals passed.");
  }catch(err){if(page){try{await page.screenshot({path:path.join(root,"test-artifacts","failure.png")});console.log("Layout on failure:",await page.evaluate(()=>[...document.querySelectorAll(".combatant,.statuses,.hand-slot,.potion-slot")].map(x=>({cls:x.className,rect:x.getBoundingClientRect().toJSON()}))));}catch(e){console.error(e)}}throw err;}finally{if(browser)await browser.close();server.kill();fs.rmSync(directory,{recursive:true,force:true});}})().catch(e=>{console.error(e);process.exitCode=1;});

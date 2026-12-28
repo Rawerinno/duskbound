@@ -1,7 +1,7 @@
 const test=require("node:test"),assert=require("node:assert/strict"),D=require("../game.js");
 const start=(hero="vela",seed=42)=>{const s=D.createRun(hero,seed);assert.ok(D.enter(s,"0-0"));return s};
-test("six champions, 55 cards, solo start and two unique contracts",()=>{
- assert.equal(D.HEROES.length,6);assert.equal(Object.keys(D.CARDS).length,55);assert.equal(D.ENEMIES.length,6);assert.equal(D.QUESTS.length,12);assert.equal(D.EVENTS.length,30);
+test("six champions, 145 cards, solo start and two unique contracts",()=>{
+ assert.equal(D.HEROES.length,6);assert.equal(Object.keys(D.CARDS).length,145);assert.equal(D.ENEMIES.length,6);assert.equal(D.QUESTS.length,12);assert.equal(D.EVENTS.length,30);
  for(const h of D.HEROES){const s=D.createRun(h.id,42);assert.equal(s.hp,h.hp);assert.equal(s.deck.length,13);assert.ok(D.validSave(s));assert.equal(s.map.length,16);assert.equal(s.allies.length,0);assert.equal(s.quests.length,2);assert.notEqual(D.questDef(s.quests[0]).ally,D.questDef(s.quests[1]).ally);}
 });
 test("1000 seeds: three opening battles, irregular connected DAG, all room types and only one Loom",()=>{
@@ -72,7 +72,7 @@ test("quest exploration and event reward; invalid paid choice does not consume r
  const a=D.createRun("vela",66);a.phase="event";a.room={type:"event"};a.event="wishing";a.gold=0;const copy=JSON.stringify(a);assert.equal(D.chooseEvent(a,0),false);assert.equal(JSON.stringify(a),copy);
  const r=D.createRun("vela",13);r.phase="event";r.room={type:"event"};r.event="altar";assert.ok(D.chooseEvent(r,0));assert.equal(r.eventResult.items[0].kind,"relic");assert.ok(r.relics.includes(r.eventResult.items[0].id));
 });
-test("fallen pets never revive and surviving HP carries to the next battle",()=>{
+test("fallen pets stay down until Rekindle and surviving HP carries to the next battle",()=>{
  const s=D.createRun("vela",42);s.allies=D.makeParty(["fox","sentinel"]);s.allies[0].hp=9;s.allies[1].hp=7;s.hp=49;D.enter(s,"0-0");assert.equal(s.hp,49);assert.equal(s.allies[0].hp,9);assert.equal(s.allies[1].hp,7);
  const b=s.battle,e=b.enemies[0];e.hp=e.maxHp=100;e.pattern=[["attack",50]];e.step=1;
  assert.equal(D.intentTarget(s,e),"ally-sentinel");assert.ok(D.endTurn(s));assert.deepEqual(s.fallenAllies,["sentinel"]);assert.equal(s.allies.length,1);assert.ok(b.fx.some(f=>f.kind==="fallen"&&f.target==="ally-sentinel"));
