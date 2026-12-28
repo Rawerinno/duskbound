@@ -1,3 +1,4 @@
+(()=>{
 "use strict";
 const D=Duskbound, $=id=>document.getElementById(id), app=$("app");
 const el=(tag,cls="",text="")=>{const n=document.createElement(tag);if(cls)n.className=cls;if(text)n.textContent=text;return n};
@@ -9,7 +10,7 @@ const art=(index,cls="")=>{let n=el("div","art "+cls);n.style.setProperty("--ax"
 if(window.DUSK_ART?.atlas)document.documentElement.style.setProperty("--atlas","url("+window.DUSK_ART.atlas+")");
 if(window.DUSK_ART?.scene)document.documentElement.style.setProperty("--scene","url("+window.DUSK_ART.scene+")");
 function notify(text){const n=$("toast");n.textContent=text;n.hidden=false;clearTimeout(flashTimer);flashTimer=setTimeout(()=>n.hidden=true,2300);}
-function top(){
+function renderTopbar(){
  const active=!!run&&view!=="select";
  ["nav-journey","nav-deck","nav-journal"].forEach(id=>$(id).hidden=!active);
  const stats=$("run-stats");stats.replaceChildren();
@@ -96,6 +97,8 @@ function renderCamp(){app.className="room-screen";app.append(heading("SANCTUM","
 function renderShop(){app.className="room-screen";app.append(heading("THE BAZAAR","The traveling collector","Trade 45 embers for a card. You have "+run.gold+" embers."));const list=el("div","reward-grid");for(const id of run.shop){const c=renderCard(id,()=>{if(D.buy(run,id))update();else notify("Not enough embers.");});c.disabled=run.gold<45;c.append(el("span","price","◈ 45"));list.append(c);}app.append(list,button("Leave bazaar  →","primary centered",()=>{D.exitShop(run);update()}));}
 function renderCache(){app.className="room-screen";const r=D.RELICS.find(r=>r.id===run.cache);app.append(heading("RELIC VAULT","Something lost returns","Ancient power stirs in the chamber."));const n=el("div","relic-panel");n.append(el("span","relic-icon","◇"),el("h2","",r?.name||"Ember reserve"),el("p","",r?.text||"+30 embers."),button("Claim treasure","primary",()=>{D.claim(run);update()}));app.append(n);}
 function renderEnd(){app.className="room-screen";const won=run.phase==="victory";app.append(heading(won?"THE DAWN RETURNS":"THE DARKNESS CLAIMS YOU",won?"Citadel reclaimed":"Your flame fades",won?"You defeated the Sunless Regent.":"Every lost flame teaches the next."));const n=el("div","relic-panel");n.append(art(D.hero(run).art,"end-portrait"),el("h2","",D.hero(run).name),el("p","",run.victories+" encounters won · "+run.deck.length+" cards · "+run.relics.length+" relics"),button("Choose another champion","primary",()=>{view="select";render()}));app.append(n);}
-function render(){if(mapObserver){mapObserver.disconnect();mapObserver=null;}top();app.replaceChildren();if(view==="select"||!run){renderSelect();return;}const screens={map:renderMap,battle:renderBattle,reward:renderReward,camp:renderCamp,shop:renderShop,cache:renderCache,victory:renderEnd,defeat:renderEnd};screens[run.phase]?.();}
+function render(){if(mapObserver){mapObserver.disconnect();mapObserver=null;}renderTopbar();app.replaceChildren();if(view==="select"||!run){renderSelect();return;}const screens={map:renderMap,battle:renderBattle,reward:renderReward,camp:renderCamp,shop:renderShop,cache:renderCache,victory:renderEnd,defeat:renderEnd};screens[run.phase]?.();}
 document.addEventListener("keydown",e=>{if(view!=="run"||run?.phase!=="battle"||$("modal").open||e.repeat||["INPUT","TEXTAREA"].includes(document.activeElement?.tagName))return;if(e.code==="Space"){if(document.activeElement?.tagName==="BUTTON")return;e.preventDefault();endTurn();}else if(/^[0-9]$/.test(e.key)){const i=(Number(e.key)+9)%10;const c=run.battle.hand[i];if(c)play(c.uid);}});
 render();
+
+})();
