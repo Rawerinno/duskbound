@@ -323,3 +323,72 @@ body[data-phase=battle] .backdrop{background-image:linear-gradient(0deg,#070e16d
  .action-cue{padding:2px 3px;gap:3px;left:auto;right:0;transform:none}.action-cue.shown+.round{visibility:hidden}.action-cue .action-source{font-size:9px;max-width:37vw}.action-badge .effect-icon,.action-badge .effect-value{font-size:10px}
  .battle-actions .end-turn{min-height:35px;font-size:10px;padding:6px 9px}
 }
+
+/* 0.4.0 — Iron Pacts: the expedition is a living, dangerous campaign. */
+.ascent-screen .map-header h1{font-size:clamp(22px,2.4vw,32px)}
+.ascent-screen .map-legend{gap:9px}
+.ascent-screen .legend-token{gap:4px;font-size:10px}
+.ascent-screen .map-footer{min-height:32px}
+.pending-contract{border-color:#e3c18d!important}.fallen-contract .quest-sprite{filter:grayscale(1);opacity:.42}.fallen-contract .quest-award span{color:#e6a29a}
+.battle-screen .combatant.ally{height:92%;align-self:end}
+.intent.heal{--intent-color:#ffd0c9;--intent-bg:#704745}
+.intent.spell{--intent-color:#d8c6ff;--intent-bg:#5e426e}
+.ally .intent{min-width:0;padding:4px 7px!important;gap:6px;max-width:98%}
+.ally .intent-symbol{width:29px;height:29px;font-size:19px}
+.ally .intent-value{font-size:19px}.ally .intent-label{font-size:10px}
+.intent-extra{color:var(--intent-color);font-size:9px;white-space:nowrap;line-height:1.1}
+.elite-foe .combat-sprite{filter:drop-shadow(0 6px 11px #020508cc) drop-shadow(0 0 12px #fb99764d)!important}
+.elite-foe h2{color:#ffd2a9;font-size:clamp(14px,1.9vw,26px)!important}
+/* No fake extra HP: Guard has its own shield count; the filled vitality portion turns blue. */
+.hp-readout{gap:3px}
+.hp-readout .health{height:9px;transition:box-shadow .16s}
+.vital-line{display:flex;align-items:center;justify-content:center;gap:6px;min-width:0;min-height:18px}
+.vital-line>strong{white-space:nowrap;font-size:11px}
+.hp-readout.shielded .health{border-color:#a1dbfd;box-shadow:0 0 8px #80c4ff91}
+.hp-readout.shielded .health::-webkit-progress-bar{background:#1b334d}
+.hp-readout.shielded .health::-webkit-progress-value{background:linear-gradient(90deg,#2c7ed4,#92dcff)}
+.hp-readout.shielded .health::-moz-progress-bar{background:linear-gradient(90deg,#2c7ed4,#92dcff)}
+.guard-indicator{--effect-color:#b9e8ff;--effect-bg:#21476b;color:#b9e8ff!important;background:linear-gradient(140deg,#21476b,#101f2c)!important;border-color:#7dc8ff!important;min-height:0;padding:2px 4px;gap:3px;box-shadow:0 0 8px #50aaff35}
+.guard-indicator .effect-icon{font-size:13px}.hp-readout .guard-indicator .effect-value{font-size:13px;color:#c5edff}
+.status-tooltip{position:fixed;z-index:10000;max-width:min(300px,calc(100vw - 16px));pointer-events:none;background:#142126f5;color:#f7ecd5;border:1px solid #d6bc84;border-radius:8px;padding:9px 12px;font:500 13px/1.35 system-ui,sans-serif;box-shadow:0 5px 16px #000b;text-align:left;overflow-wrap:break-word}
+.status-tooltip[hidden]{display:none}
+.status[data-tip]:hover,.guard-indicator:focus-visible{outline:1px solid #f1e0b5;outline-offset:1px}
+.event-content{background:linear-gradient(135deg,#182830,#111b22);padding:clamp(14px,2.5vw,36px);gap:clamp(7px,1.5vh,15px)}
+.loom-screen .event-content{background:linear-gradient(135deg,#312642,#1c1c2a)}
+.event-content h1{color:#fff0d4;text-shadow:0 2px 5px #090e14}
+.event-desc{font-size:clamp(15px,1.5vw,20px);line-height:1.4;color:#f4ede0;font-weight:450}
+.event-options{gap:9px}
+.event-choice{padding:clamp(9px,1.4vh,15px) clamp(12px,1.4vw,20px);gap:5px;border-color:#c5af79b3;background:linear-gradient(110deg,#3b514d,#213337);box-shadow:0 2px 6px #0006}
+.event-choice strong{font:650 clamp(16px,1.6vw,22px)/1.16 Georgia,serif;color:#fff4d8}
+.event-choice span{font-size:clamp(13px,1.15vw,16px);line-height:1.25;color:#e3f0e5;font-weight:500}
+.event-choice:disabled{opacity:.54}
+.event-choice:hover:not(:disabled){filter:brightness(.88);border-color:#ffe299}
+#modal[data-event-reveal]{width:min(440px,93vw);overflow:hidden}
+.event-reveal{display:grid;justify-items:center;gap:14px;padding-top:12px}
+.reveal-event-name{font-size:12px;text-align:center;color:#d2c7ae}
+.event-reveal .reveal-card{width:min(240px,72vw);height:min(390px,52vh);min-height:0;display:grid;grid-template-rows:auto minmax(0,1fr) auto auto auto auto;background:linear-gradient(145deg,#293b3a,#172329);border-color:#d5b87d;padding:10px;box-shadow:0 0 30px #d6af6933}
+.event-reveal .reveal-card .card-art{width:100%;height:100%;min-height:0;max-height:none}
+.event-reveal .reveal-card h3{font-size:21px;line-height:1.1}
+.event-reveal .reveal-card .card-text{font-size:12px;line-height:1.2}
+.reveal-relic{display:grid;justify-items:center;gap:10px;width:100%;padding:12px;border:1px solid #d9b77d8a;border-radius:10px;background:radial-gradient(ellipse at center,#504838,#17262b 72%);text-align:center;color:#f4e0b7}
+.reveal-relic .relic-reveal-art{display:block;width:min(220px,70vw);height:min(220px,29vh);object-fit:contain;filter:drop-shadow(0 4px 12px #0007)}
+.reveal-relic h3{font:600 23px Georgia,serif}.reveal-relic p{font-size:15px;line-height:1.35;color:#e6dccb}
+.reveal-dismiss{min-width:180px;padding:11px 20px}.audio-settings label{display:grid;gap:8px;color:#e5dec7}.audio-settings input{width:100%;accent-color:#d2ad71}
+@media(max-width:720px) and (orientation:portrait){
+ .ascent-screen .map-legend{gap:5px}
+ .ally .intent{gap:3px;padding:3px!important}.ally .intent-symbol{width:20px;height:20px;font-size:13px}
+ .ally .intent-value{font-size:15px}.ally .intent-label{font-size:8px}.ally .intent-target,.intent-extra{font-size:7px}.ally .intent-line{gap:3px}
+ .battle-screen .combatant.ally{height:100%}.vital-line{min-height:14px;gap:4px}.vital-line>strong{font-size:9px}
+ .hp-readout .health{height:6px}.guard-indicator{padding:1px 3px;gap:2px}.guard-indicator .effect-icon,.hp-readout .guard-indicator .effect-value{font-size:10px}
+ .elite-foe h2{font-size:13px!important}
+ .event-panel{grid-template-rows:minmax(0,.64fr) minmax(0,1.36fr)}
+ .event-content{padding:10px;gap:6px}.event-content h1{font-size:27px}.event-desc{font-size:13px;line-height:1.25}
+ .event-options{gap:5px}.event-choice{padding:7px 10px;gap:3px}.event-choice strong{font-size:15px}.event-choice span{font-size:12px}
+ .event-reveal{gap:10px}.event-reveal .reveal-card{height:min(350px,49vh)}
+}
+@media(max-height:550px) and (orientation:landscape){
+ .event-content{padding:8px;gap:5px}.event-content h1{font-size:24px}.event-desc{font-size:12px}.event-options{gap:4px}.event-choice{padding:4px 8px;gap:2px}.event-choice strong{font-size:14px}.event-choice span{font-size:11px}
+ .event-reveal{gap:5px}.event-reveal .reveal-card{height:50vh;min-height:0;padding:4px}.event-reveal .reveal-card h3{font-size:13px}.event-reveal .reveal-card .card-text{font-size:10px}
+}
+.relic-art{object-fit:contain;display:block}.map-relic-art{width:24px;height:24px;object-fit:contain}.map-relics .relic-token{padding:1px 3px}.vault-relic-art{width:min(190px,42vw);height:min(190px,29vh);object-fit:contain;filter:drop-shadow(0 6px 12px #0008)}
+.reveal-relic .relic-art,.vault-relic-art{border-radius:16px;mask-image:radial-gradient(ellipse at center,#000 63%,#000b 82%,transparent 100%)}

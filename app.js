@@ -11,6 +11,7 @@ if(window.DUSK_ART?.atlas)document.documentElement.style.setProperty("--atlas","
 if(window.DUSK_ART?.scene)document.documentElement.style.setProperty("--scene","url("+window.DUSK_ART.scene+")");
 const cardArt=(id,fallback,cls="")=>{const n=art(fallback,cls);const uri=window.DUSK_CARD_ART?.[id];if(uri){n.style.backgroundImage="url("+uri+")";n.style.backgroundSize="cover";n.style.backgroundPosition="center"}return n};
 const sprite=(index,cls="")=>{const src=window.DUSK_SPRITES?.[index];const n=src?el("img","combat-sprite "+cls):art(index,"combat-sprite "+cls);if(src){n.src=src;n.alt="";n.draggable=false;}return n};
+const relicArt=(id,cls="")=>{const src=window.DUSK_RELIC_ART?.[id];if(!src)return sprite(19,cls);const n=el("img","relic-art "+cls);n.src=src;n.alt="";n.draggable=false;return n};
 function notify(text){const n=$("toast");n.textContent=text;n.hidden=false;clearTimeout(flashTimer);flashTimer=setTimeout(()=>n.hidden=true,2300);}
 function renderTopbar(){
  const active=!!run&&view!=="select";
@@ -20,16 +21,34 @@ function renderTopbar(){
 }
 function update(){
  const boons=run?.boons?.splice(0)||[],previous=run?.eventResult;
- if(previous)run.eventResult=null;save();render();
+ if(previous&&!previous.items?.length)run.eventResult=null;save();render();
  if(boons.length){S.play("recruit");notify(boons.join(" & ")+" joined your party!");}
- else if(previous){S.play("event");notify(previous.changes.join(" · "));}
+ else if(previous&&!previous.items?.length){S.play("event");notify(previous.changes.join(" · "));}
 }
+// Event gains are already committed and saved. Acknowledging never awards them twice.
+function revealEventItem(){
+ const result=run?.eventResult, item=result?.items?.[0];if(!item||view!=="run"||$("modal").open)return;
+ const wrap=el("div","event-reveal"),dismiss=()=>{$("modal").close()};
+ wrap.append(el("p","reveal-event-name",result.name+" · "+result.choice));
+ if(item.kind==="card"){
+  const card=renderCard(item.card,dismiss,true);card.classList.add("reveal-card");card.setAttribute("aria-label","Acquired "+D.cardData(item.card).name+" — click to dismiss");wrap.append(card);
+ }else{
+  const r=D.RELICS.find(x=>x.id===item.id),n=button("","reveal-relic",dismiss);n.setAttribute("aria-label","Acquired "+r.name+" — click to dismiss");n.append(relicArt(r.id,"relic-reveal-art"),el("h3","",r.name),el("p","",r.text));wrap.append(n);
+ }
+ wrap.append(button(result.items.length>1?"Continue · "+(result.items.length-1)+" more":"Continue","primary reveal-dismiss",dismiss));
+ $("modal").dataset.eventReveal="true";openModal(item.kind==="card"?"Card acquired":"Relic acquired",wrap);
+}
+$("modal").addEventListener("close",()=>{
+ if($("modal").dataset.eventReveal!=="true")return;delete $("modal").dataset.eventReveal;
+ const result=run?.eventResult;if(!result?.items?.length)return;
+ result.items.shift();if(result.items.length){save();revealEventItem();}else{run.eventResult=null;save();notify(result.changes.join(" · "));}
+});
 function openModal(title,content){$("modal-title").textContent=title;$("modal-body").replaceChildren(content);if(!$("modal").open)$("modal").showModal();}
 $("close").onclick=()=>$("modal").close();
 $("settings").onclick=()=>{
  const body=el("div","help");
- for(const [title,desc] of [["Answer the contracts","Start alone. Complete the two randomized contracts to earn companions."],["Explore the citadel","Choose a connected chamber. Fight enemies, discover relics, rest, or buy new cards."],["Drag to cast","Drag a card onto a glowing target. Attacks target enemies; healing and buffs target your party. Cards never cast on click or keyboard input."],["Survive","Guard absorbs ordinary damage until your next turn. Venom and Scorch tick at the enemy turn; Frailty reduces attack damage. Focus boosts spells, Might boosts strikes."],["Keyboard","Space ends the turn when no button is focused. Escape closes dialogs."]]){const box=el("section");box.append(el("h3","",title),el("p","",desc));body.append(box);}
- openModal("Field guide",body);
+ for(const [title,desc] of [["Answer the contracts","Complete difficult randomized contracts. Companions join at the next battle, keep their health between encounters, and cannot return if they fall."],["Explore the citadel","Choose a connected chamber. Fight enemies, discover relics, rest, or buy new cards."],["Drag to cast","Drag a card onto a glowing target. Attacks target enemies; healing and buffs target your party. Cards never cast on click or keyboard input."],["Survive","Guard absorbs ordinary damage until your next turn. Venom and Scorch tick at the enemy turn; Frailty reduces attack damage. Focus boosts spells, Might boosts strikes."],["Keyboard","Space ends the turn when no button is focused. Escape closes dialogs."]]){const box=el("section");box.append(el("h3","",title),el("p","",desc));body.append(box);}
+ const audio=el("section","audio-settings"),volume=el("input");volume.type="range";volume.min="0";volume.max="100";volume.value=Math.round((S.getVolume?.()??.25)*100);volume.setAttribute("aria-label","Sound volume");const label=el("label","","Sound volume");label.append(volume);volume.addEventListener("input",()=>S.volume?.(Number(volume.value)/100));audio.append(label);body.append(audio);openModal("Field guide",body);
 };
 $("home").onclick=e=>{e.preventDefault();if(animating)return;view="select";render()};
 $("nav-journey").onclick=()=>{if(animating)return;view="run";render()};
@@ -69,14 +88,14 @@ function questPanel(modal=false){
  const wrap=el("div","quest-panel"+(modal?" quest-modal":""));if(!modal)wrap.append(el("h3","","Companion contracts"));
  if(!run?.quests?.length){wrap.append(el("p","muted","Your existing companions are bound to this expedition."));return wrap;}
  for(const q of run.quests){const d=D.questDef(q),a=D.ALLIES.find(x=>x.id===d?.ally);if(!d||!a)continue;const n=el("div","quest-card"+(q.done?" complete":""));n.style.setProperty("--quest-color",a.color);
-  const title=el("div","quest-copy");title.append(el("strong","",d.name),el("small","",d.goal));const award=el("div","quest-award");award.append(sprite(a.art,"quest-sprite"),el("span","",q.done?"✓ "+a.name:a.name));
+  const title=el("div","quest-copy");title.append(el("strong","",d.name),el("small","",d.goal));const award=el("div","quest-award"),fallen=run.fallenAllies?.includes(a.id),pending=run.pendingAllies?.includes(a.id);award.append(sprite(a.art,"quest-sprite"),el("span","",fallen?"† "+a.name+" · Fallen":pending?a.name+" · Next battle":q.done?"✓ "+a.name:a.name));if(fallen)n.classList.add("fallen-contract");if(pending)n.classList.add("pending-contract");
   const progress=el("div","quest-progress");progress.append(meter(q.progress,d.target,"quest-meter"),el("span","",q.progress+" / "+d.target));n.append(title,award,progress);wrap.append(n);
  }
  return wrap;
 }
 function renderMap(){
  app.className="map-screen ascent-screen";
- const top=el("div","map-header"),left=el("div");left.append(el("h1","","The Ember Citadel"),el("p","map-sub","Chamber "+(run.floor+1)+" / "+run.map.length+" · Seed "+run.seed));
+ const top=el("div","map-header"),left=el("div");left.append(el("h1","","The Ember Citadel"));left.title="World seed "+run.seed;
  const legend=el("div","map-legend");for(const [type,t] of Object.entries(D.TYPES)){const n=el("span","legend-token "+type);n.title=t.name;n.append(el("b","",t.icon),el("span","",t.name));legend.append(n)}top.append(left,legend);app.append(top);
  const layout=el("div","ascent-layout"),frame=el("section","map-scroll-frame"),nav=el("div","map-navigator"),scroll=el("div","map-scroll"),map=el("div","route-board ascent-map"),lines=el("canvas","route-lines");
  scroll.tabIndex=0;scroll.setAttribute("role","region");scroll.setAttribute("aria-label","Scrollable expedition map");
@@ -84,7 +103,7 @@ function renderMap(){
  let follow=true;
  const focusFloor=(row,smooth=false)=>{const label=map.querySelector('[data-floor="'+row+'"]');if(!label)return;const y=label.offsetTop-scroll.clientHeight*.65;scroll.scrollTo({top:Math.max(0,Math.min(y,scroll.scrollHeight-scroll.clientHeight)),behavior:smooth&&!matchMedia("(prefers-reduced-motion: reduce)").matches?"smooth":"auto"})};
  const now=button("◎  Current chamber","map-nav-btn",()=>{follow=true;focusFloor(run.floor,true)}),summit=button("♛  Regent","map-nav-btn",()=>{follow=false;scroll.scrollTo({top:0,behavior:matchMedia("(prefers-reduced-motion: reduce)").matches?"auto":"smooth"})});
- now.title="Return to your current chamber";summit.title="View the final Regent";nav.append(now,el("span","map-scroll-hint","↕  Scroll to explore"),summit);frame.append(nav,scroll);
+ now.title="Return to your current chamber";summit.title="View the final Regent";nav.append(now,summit);frame.append(nav,scroll);
  for(const key of ["wheel","touchstart","pointerdown","keydown"])scroll.addEventListener(key,()=>{follow=false},{passive:true});
  const available=new Set(D.available(run).map(n=>n.id)),nodes=run.map.flat(),lookup=new Map(nodes.map(n=>[n.id,n]));
  for(const row of run.map){
@@ -94,8 +113,8 @@ function renderMap(){
    }
  }
  const enter=el("div","ascent-gate","↑");enter.title="Ascend";map.append(enter);layout.append(frame,questPanel());app.append(layout);
- const bar=el("div","map-footer");const roster=el("div","map-roster");roster.append(el("span","","♥ "+run.hp+"/"+run.maxHp));for(const a of run.allies){const def=D.ALLIES.find(x=>x.id===a.id);const n=el("span","map-ally");n.append(sprite(def.art,"mini-sprite"),el("span","",a.hp+"/"+a.maxHp));n.title=def.name;roster.append(n)}
- const relics=el("div","map-relics");for(const id of run.relics){const r=D.RELICS.find(x=>x.id===id);const n=el("span","relic-token","◇");n.title=r.name+" — "+r.text;relics.append(n)}bar.append(roster,relics,el("span","",run.victories+" victories"));app.append(bar);
+ const bar=el("div","map-footer");const roster=el("div","map-roster");for(const a of run.allies){const def=D.ALLIES.find(x=>x.id===a.id);const n=el("span","map-ally");n.append(sprite(def.art,"mini-sprite"),el("span","",a.hp+"/"+a.maxHp));n.title=def.name;roster.append(n)}
+ const relics=el("div","map-relics");for(const id of run.relics){const r=D.RELICS.find(x=>x.id===id);const n=el("span","relic-token");n.title=r.name+" — "+r.text;n.append(relicArt(id,"map-relic-art"));relics.append(n)}bar.append(roster,relics);if(run.allies.length||run.relics.length)app.append(bar);
  const drawRoutes=()=>{if(!lines.isConnected)return;const rect=map.getBoundingClientRect(),dpr=Math.max(1,window.devicePixelRatio||1);lines.width=Math.round(rect.width*dpr);lines.height=Math.round(rect.height*dpr);const ctx=lines.getContext("2d");ctx.scale(dpr,dpr);const anchor=node=>{const a=map.querySelector('[data-node="'+node.id+'"]').getBoundingClientRect();return [a.left-rect.left+a.width/2,a.top-rect.top+a.height/2]};
    for(const a of nodes)for(const id of a.next||[]){const b=lookup.get(id);if(!b)continue;const [x,y]=anchor(a),[u,v]=anchor(b),walked=run.path.includes(a.id)&&run.path.includes(b.id),active=run.path.includes(a.id)&&available.has(b.id);
     ctx.beginPath();ctx.moveTo(x,y);const middle=(y+v)/2;ctx.bezierCurveTo(x,middle,u,middle,u,v);ctx.lineCap="round";ctx.lineJoin="round";
@@ -106,9 +125,27 @@ function renderMap(){
 }
 function meter(value,max,cls=""){const p=el("progress",cls);p.value=value;p.max=max;return p;}
 const effectInfo={damage:["⚔","Damage"],block:["⛨","Guard"],heal:["♥","Heal"],poison:["☠","Venom"],burn:["♨","Scorch"],weak:["▼","Frailty"],draw:["▥","Draw"],energy:["ϟ","Aether"],might:["✦","Might"],focus:["✧","Focus"],self:["−♥","Self hit"]};
+const effectHelp={
+ damage:"Damage reduces HP after Guard absorbs it.",block:"Guard absorbs ordinary damage. It expires at the start of your next turn (or the enemy's next action).",heal:"Restores actual HP up to maximum. Fallen companions cannot be healed.",
+ poison:"Venom deals its current stack count as damage ignoring Guard before the enemy acts. Then it loses 1 stack.",burn:"Scorch deals its current stack count as damage ignoring Guard before the enemy acts. Then it loses 2 stacks.",weak:"Frailty reduces the next enemy attack by 25% while active; loses 1 stack after each enemy action.",
+ draw:"Draw cards into your hand, up to 10.",energy:"Aether pays card costs. Normally replenishes to 3 each turn.",might:"Each stack adds 1 damage to your Strike attacks for this battle.",focus:"Each stack adds 1 damage to your Spell attacks for this battle.",self:"Lose HP directly, ignoring Guard."
+};
+function descriptionFor(k,value){return (effectInfo[k]?.[1]||k)+" "+value+" — "+(effectHelp[k]||"");}
+const statusTip=el("div","status-tooltip");statusTip.id="status-tooltip";statusTip.setAttribute("role","tooltip");statusTip.hidden=true;document.body.append(statusTip);
+let tipOwner=null;
+function hideTip(){statusTip.hidden=true;tipOwner=null;}
+function showTip(owner){
+ tipOwner=owner;statusTip.textContent=owner.dataset.tip;statusTip.hidden=false;
+ const r=owner.getBoundingClientRect(),t=statusTip.getBoundingClientRect();
+ statusTip.style.left=Math.max(8,Math.min(innerWidth-t.width-8,r.left+r.width/2-t.width/2))+"px";
+ statusTip.style.top=(r.top>=t.height+12?r.top-t.height-8:Math.min(innerHeight-t.height-8,r.bottom+8))+"px";
+}
+document.addEventListener("pointerover",e=>{const owner=e.target.closest?.("[data-tip]");if(owner&&owner!==tipOwner)showTip(owner)});
+document.addEventListener("pointerout",e=>{if(tipOwner&&!tipOwner.contains(e.relatedTarget))hideTip()});
+document.addEventListener("focusin",e=>{const owner=e.target.closest?.("[data-tip]");if(owner)showTip(owner)});document.addEventListener("focusout",hideTip);window.addEventListener("resize",hideTip);document.addEventListener("scroll",hideTip,true);
 function effectBadge(k,value,cls="effect",showLabel=false,tooltip=""){
  const [glyph,label]=effectInfo[k]||["✧",k],n=el("span",cls+" "+k),icon=el("span","effect-icon",glyph);
- icon.setAttribute("aria-hidden","true");n.append(icon,el("strong","effect-value",String(value)));if(showLabel)n.append(el("small","effect-label",label));n.title=tooltip||label+" "+value;n.setAttribute("aria-label",n.title);return n;
+ icon.setAttribute("aria-hidden","true");n.append(icon,el("strong","effect-value",String(value)));if(showLabel)n.append(el("small","effect-label",label));n.dataset.tip=descriptionFor(k,value);n.setAttribute("aria-label",(tooltip||label+" "+value)+". "+(effectHelp[k]||""));if(cls==="status"){n.tabIndex=0;n.setAttribute("aria-describedby","status-tooltip");}return n;
 }
 function renderCard(c,onClick,preview=false){
  const id=typeof c==="string"?c:c.id,data=typeof c==="string"?D.CARDS[c]:D.cardData(c),n=el(onClick?"button":"article","card "+data.type.toLowerCase()+" "+data.rarity+(preview?" preview":""));
@@ -151,11 +188,11 @@ const pause=ms=>new Promise(r=>setTimeout(r,ms));
 function elementFor(uid){return [...document.querySelectorAll("[data-unit]")].find(x=>x.dataset.unit===uid);}
 function animateFx(f){
  const source=elementFor(f.source),target=elementFor(f.target),attack=["strike","enemyAttack","spell","damage","poison","burn"].includes(f.kind),body=source?.querySelector(".combat-sprite");
- const kindIcon={strike:"damage",enemyAttack:"damage",spell:"focus",damage:"damage",poison:"poison",burn:"burn",guard:"block",heal:"heal",buff:"might",venom:"poison",scorch:"burn",frailty:"weak"}[f.kind]||"focus";
+ const kindIcon={strike:"damage",enemyAttack:"damage",spell:"focus",damage:"damage",poison:"poison",burn:"burn",guard:"block",heal:"heal",buff:"might",venom:"poison",scorch:"burn",frailty:"weak",fallen:"damage"}[f.kind]||"focus";
  const cue=document.querySelector(".action-cue");if(cue){cue.replaceChildren(effectBadge(kindIcon,f.amount,"action-badge"),el("span","action-source",D.displayName(run,f.source)+" → "+D.displayName(run,f.target)));cue.classList.add("shown");}
  S.play(f.kind);
  if(body&&source!==target){body.classList.remove("action-lunge","action-cast");void body.offsetWidth;body.classList.add(f.kind==="spell"||!attack?"action-cast":"action-lunge");body.style.setProperty("--lunge",f.source.startsWith("e")?"-1":"1");setTimeout(()=>body.classList.remove("action-lunge","action-cast"),410);}
- if(target){const cls=attack?"hit-effect":"buff-effect";target.classList.remove("hit-effect","buff-effect");void target.offsetWidth;target.classList.add(cls);const spark=el("span","impact-ring "+f.kind);const amount=attack?"−"+f.amount:f.kind==="heal"?"+"+f.amount:String(f.amount),floating=el("span","floating-effect "+kindIcon);floating.append(el("span","floating-icon",effectInfo[kindIcon]?.[0]||"✧"),el("strong","",amount));target.append(spark,floating);setTimeout(()=>{target.classList.remove(cls);spark.remove();target.querySelectorAll(".floating-effect").forEach(x=>x.remove());},550);}
+ if(target){const cls=attack?"hit-effect":"buff-effect";target.classList.remove("hit-effect","buff-effect");void target.offsetWidth;target.classList.add(cls);const spark=el("span","impact-ring "+f.kind);const amount=f.kind==="fallen"?"Fallen":attack?"−"+f.amount:f.kind==="heal"?"+"+f.amount:String(f.amount),floating=el("span","floating-effect "+kindIcon);floating.append(el("span","floating-icon",effectInfo[kindIcon]?.[0]||"✧"),el("strong","",amount));target.append(spark,floating);setTimeout(()=>{target.classList.remove(cls);spark.remove();target.querySelectorAll(".floating-effect").forEach(x=>x.remove());},550);}
 }
 async function resolveFx(trace,delay){
  const reduced=matchMedia("(prefers-reduced-motion: reduce)").matches;
@@ -176,10 +213,24 @@ async function endTurn(){
  if(animating||run?.phase!=="battle")return;animating=true;S.play("turn");clearDrag();document.body.classList.add("resolving");document.querySelector(".arena")?.classList.add("enemy-phase");D.endTurn(run);save();await resolveFx(run.battle.fx||[],220);await pause(100);document.body.classList.remove("resolving");finishAction();
 }
 function unitStatuses(values){const n=el("div","statuses");for(const [k,v] of Object.entries(values))if(v)n.append(effectBadge(k,v,"status"));return n;}
+function healthReadout(hp,max,guard,kind=""){
+ const n=el("div","hp-readout"+(guard>0?" shielded":"")),bar=meter(hp,max,"health "+kind);
+ const line=el("div","vital-line");line.append(el("strong","",hp+" / "+max));
+ if(guard>0){const badge=effectBadge("block",guard,"status guard-indicator");badge.tabIndex=0;badge.setAttribute("aria-label",descriptionFor("block",guard));line.append(badge);}
+ n.append(bar,line);return n;
+}
+function intentionBadge(kind,amount,target,extra=""){
+ const meta=kind==="guard"?["⛨","Guard"]:kind==="hex"?["✧","Hex"]:kind==="heal"?["♥","Heal"]:kind==="spell"?["✦","Spell"]:["⚔","Attack"];
+ const n=el("div","intent "+kind),symbol=el("span","intent-symbol",meta[0]),copy=el("span","intent-copy"),line=el("span","intent-line");line.append(el("strong","intent-value",String(amount)),el("span","intent-label",meta[1]));copy.append(line,el("span","intent-target",target));if(extra)copy.append(el("span","intent-extra",extra));n.append(symbol,copy);
+ n.title=meta[1]+" "+amount+" · "+target+(extra?" · "+extra:"");n.setAttribute("aria-label",n.title);return n;
+}
 function enemyIntent(e){
- const [kind,power]=D.intent(e),targetName=D.displayName(run,D.intentTarget(run,e)),amount=kind==="attack"&&e.weak?Math.floor(power*.75):power,meta=kind==="attack"?["⚔","Attack"]:kind==="guard"?["⛨","Guard"]:["✧","Hex"];
- const n=el("div","intent "+kind),symbol=el("span","intent-symbol",meta[0]),copy=el("span","intent-copy"),line=el("span","intent-line");line.append(el("strong","intent-value",String(amount)),el("span","intent-label",meta[1]));copy.append(line,el("span","intent-target",kind==="guard"?"Self":"→ "+targetName));n.append(symbol,copy);
- n.title=meta[1]+" "+amount+(kind==="guard"?" · gain Guard":" · targets "+targetName)+(kind==="attack"&&e.weak?" (reduced by Frailty)":"");n.setAttribute("aria-label",n.title);return n;
+ const [kind,power]=D.intent(e),targetName=D.displayName(run,D.intentTarget(run,e)),amount=kind==="attack"&&e.weak?Math.floor(power*.75):power;
+ return intentionBadge(kind,amount,kind==="guard"?"Self":"→ "+targetName,kind==="attack"&&e.weak?"Reduced by Frailty":"");
+}
+function companionIntent(a){
+ const plan=D.allyIntent(run,a);if(!plan)return el("div","intent defeated","Fallen");
+ return intentionBadge(plan.kind,plan.amount,"→ "+D.displayName(run,plan.target),plan.guard?"+"+plan.guard+" Guard":"");
 }
 function renderBattle(){
  app.className="battle-screen";const b=run.battle,h=D.hero(run);
@@ -187,20 +238,19 @@ function renderBattle(){
  const arena=el("section","arena"),party=el("div","party-group");party.style.setProperty("--party-count",1+run.allies.length);arena.dataset.party=String(1+run.allies.length);
  const player=el("div","combatant player");player.style.setProperty("--hero",h.color);player.dataset.dropTarget="hero";player.dataset.unit="hero";player.setAttribute("aria-label",h.name+" · party target");
  const plabel=el("div","fighter-label");plabel.append(el("h2","",h.name));player.append(plabel,sprite(h.art,"player-art"));
- const hp=el("div","hp-readout");hp.append(meter(run.hp,run.maxHp,"health"),el("strong","",run.hp+" / "+run.maxHp));player.append(hp,unitStatuses({block:b.block,might:b.might,focus:b.focus}));party.append(player);
+ player.append(healthReadout(run.hp,run.maxHp,b.block),unitStatuses({might:b.might,focus:b.focus}));party.append(player);
  for(const a of run.allies){
   const def=D.ALLIES.find(x=>x.id===a.id),f=el("div","combatant ally"+(a.hp===0?" down":""));f.style.setProperty("--hero",def.color);f.dataset.unit=a.uid;if(a.hp>0)f.dataset.dropTarget=a.uid;f.setAttribute("aria-label",def.name+" · "+a.hp+" HP");
-  f.append(el("h2","ally-name",def.name),sprite(def.art,"ally-art"));
-  const hp=el("div","hp-readout");hp.append(meter(a.hp,a.maxHp,"health ally-health"),el("strong","",a.hp+" / "+a.maxHp));f.append(hp,unitStatuses({block:a.block,might:a.might,focus:a.focus}));const intent=el("span","ally-intent",a.hp===0?"FALLEN":"✦ "+def.role.toUpperCase());intent.title=def.skill;f.append(intent);party.append(f);
+  f.append(companionIntent(a),sprite(def.art,"ally-art"),el("h2","ally-name",def.name),healthReadout(a.hp,a.maxHp,a.block,"ally-health"),unitStatuses({might:a.might,focus:a.focus}));party.append(f);
  }
  arena.append(party);
  const center=el("div","arena-center");center.append(el("div","versus","✧"));arena.append(center);
  const foes=el("div","foe-group");
  for(const e of b.enemies){
-  const dead=e.hp===0;const f=button("","combatant enemy"+(e.uid===b.target?" targeted":"")+(dead?" slain":""),()=>{if(!animating&&D.selectTarget(run,e.uid)){S.play("select");save();render()}});f.disabled=dead;f.dataset.unit=e.uid;if(!dead)f.dataset.dropTarget=e.uid;f.setAttribute("aria-pressed",String(e.uid===b.target));f.setAttribute("aria-label",e.name+" "+e.hp+" HP");
+  const dead=e.hp===0;const f=button("","combatant enemy"+(e.uid===b.target?" targeted":"")+(dead?" slain":""),()=>{if(!animating&&D.selectTarget(run,e.uid)){S.play("select");save();render()}});f.disabled=dead;f.dataset.unit=e.uid;if(e.rank==="elite")f.classList.add("elite-foe");if(!dead)f.dataset.dropTarget=e.uid;f.setAttribute("aria-pressed",String(e.uid===b.target));f.setAttribute("aria-label",e.name+" "+e.hp+" HP");
   const intent=dead?el("div","intent defeated","Defeated"):enemyIntent(e);
   f.append(intent,sprite(e.art,"enemy-art"),el("h2","",e.name));
-  const ep=el("div","hp-readout");ep.append(meter(e.hp,e.maxHp,"health enemy-health"),el("strong","",e.hp+" / "+e.maxHp));f.append(ep,unitStatuses({block:e.block,poison:e.poison,burn:e.burn,weak:e.weak}));if(e.uid===b.target&&!dead)f.append(el("span","target-caption","◎"));foes.append(f);
+  f.append(healthReadout(e.hp,e.maxHp,e.block,"enemy-health"),unitStatuses({poison:e.poison,burn:e.burn,weak:e.weak}));if(e.uid===b.target&&!dead)f.append(el("span","target-caption","◎"));foes.append(f);
  }
  arena.append(foes);app.append(arena);
  const shelf=el("section","battle-shelf"),tools=el("div","combat-tools"),aether=el("div","aether");aether.append(el("div","aether-orb",String(b.energy)),el("div","", "AETHER"));const counts=el("div","pile-counts");counts.append(button("▤ "+b.draw.length,"pile",()=>{openPile("Draw pile",b.draw)}),button("▱ "+b.discard.length,"pile",()=>{openPile("Discard pile",b.discard)}));tools.append(aether,counts);shelf.append(tools);
@@ -230,9 +280,9 @@ function renderEvent(){
  const options=el("div","event-options");event.choices.forEach((choice,i)=>{const b=button("","event-choice",()=>{if(D.chooseEvent(run,i)){S.play("event");update()}});b.disabled=!D.canChoose(run,i);b.append(el("strong","",choice.name),el("span","",choice.detail||"No change"));options.append(b);});content.append(options);panel.append(illustration,content);app.append(panel);
 }
 function renderShop(){app.className="room-screen";app.append(heading("THE BAZAAR","The traveling collector","Trade 45 embers for a card. You have "+run.gold+" embers."));const list=el("div","reward-grid");for(const id of run.shop){const c=renderCard(id,()=>{if(D.buy(run,id)){S.play("shop");update();}else notify("Not enough embers.");});c.disabled=run.gold<45;c.append(el("span","price","◈ 45"));list.append(c);}app.append(list,button("Leave bazaar  →","primary centered",()=>{D.exitShop(run);update()}));}
-function renderCache(){app.className="room-screen";const r=D.RELICS.find(r=>r.id===run.cache);app.append(heading("RELIC VAULT","Something lost returns","Ancient power stirs in the chamber."));const n=el("div","relic-panel");n.append(el("span","relic-icon","◇"),el("h2","",r?.name||"Ember reserve"),el("p","",r?.text||"+30 embers."),button("Claim treasure","primary",()=>{D.claim(run);S.play("reward");update()}));app.append(n);}
+function renderCache(){app.className="room-screen";const r=D.RELICS.find(r=>r.id===run.cache);app.append(heading("RELIC VAULT","Something lost returns","Ancient power stirs in the chamber."));const n=el("div","relic-panel");n.append(r?relicArt(r.id,"vault-relic-art"):el("span","relic-icon","◇"),el("h2","",r?.name||"Ember reserve"),el("p","",r?.text||"+30 embers."),button("Claim treasure","primary",()=>{D.claim(run);S.play("reward");update()}));app.append(n);}
 function renderEnd(){app.className="room-screen";const won=run.phase==="victory";app.append(heading(won?"THE DAWN RETURNS":"THE DARKNESS CLAIMS YOU",won?"Citadel reclaimed":"Your flame fades",won?"You defeated the Sunless Regent.":"Every lost flame teaches the next."));const n=el("div","relic-panel");n.append(art(D.hero(run).art,"end-portrait"),el("h2","",D.hero(run).name),el("p","",run.victories+" encounters won · "+run.deck.length+" cards · "+run.relics.length+" relics"),button("Choose another champion","primary",()=>{view="select";render()}));app.append(n);}
-function render(){clearDrag();document.body.dataset.phase=view==="select"?"select":run?.phase||"select";if(mapObserver){mapObserver.disconnect();mapObserver=null;}renderTopbar();app.replaceChildren();if(view==="select"||!run){document.documentElement.style.removeProperty("--room-scene");renderSelect();return;}const screens={map:renderMap,battle:renderBattle,reward:renderReward,camp:renderCamp,shop:renderShop,cache:renderCache,event:renderEvent,loom:renderEvent,victory:renderEnd,defeat:renderEnd};screens[run.phase]?.();if(window.DUSK_ROOM_ART){const room=run.phase==="map"?"map":run.phase==="battle"?run.room?.type:run.phase;const uri=room==="battle"||room==="elite"||room==="boss"?window.DUSK_WORLD_ART||window.DUSK_ROOM_ART[room]:room==="event"||room==="loom"?window.DUSK_CARD_ART?.[D.eventData(run)?.art]||window.DUSK_WORLD_ART:window.DUSK_ROOM_ART[room];if(uri)document.documentElement.style.setProperty("--room-scene","url("+uri+")");else document.documentElement.style.removeProperty("--room-scene");}}
+function render(){hideTip();clearDrag();document.body.dataset.phase=view==="select"?"select":run?.phase||"select";if(mapObserver){mapObserver.disconnect();mapObserver=null;}renderTopbar();app.replaceChildren();if(view==="select"||!run){document.documentElement.style.removeProperty("--room-scene");renderSelect();return;}const screens={map:renderMap,battle:renderBattle,reward:renderReward,camp:renderCamp,shop:renderShop,cache:renderCache,event:renderEvent,loom:renderEvent,victory:renderEnd,defeat:renderEnd};screens[run.phase]?.();if(window.DUSK_ROOM_ART){const room=run.phase==="map"?"map":run.phase==="battle"?run.room?.type:run.phase;const uri=room==="battle"||room==="elite"||room==="boss"?window.DUSK_WORLD_ART||window.DUSK_ROOM_ART[room]:room==="event"||room==="loom"?window.DUSK_CARD_ART?.[D.eventData(run)?.art]||window.DUSK_WORLD_ART:window.DUSK_ROOM_ART[room];if(uri)document.documentElement.style.setProperty("--room-scene","url("+uri+")");else document.documentElement.style.removeProperty("--room-scene");}revealEventItem();}
 document.addEventListener("keydown",e=>{if(view!=="run"||run?.phase!=="battle"||$("modal").open||e.repeat||["INPUT","TEXTAREA"].includes(document.activeElement?.tagName))return;if(e.code==="Space"){if(document.activeElement?.tagName==="BUTTON")return;e.preventDefault();endTurn();}});
 render();
 

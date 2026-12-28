@@ -13,7 +13,7 @@ import urllib.request
 import webbrowser
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
-VERSION = "0.3.1"
+VERSION = "0.4.0"
 APP = "duskbound"
 DEFAULT_PORT = 8769
 ROOT = Path(__file__).resolve().parent
@@ -23,6 +23,7 @@ ASSETS = {
     "/style.css": ("style.css", "text/css; charset=utf-8"),
     "/art.js": ("art.js", "application/javascript; charset=utf-8"),
     "/cards-art.js": ("cards-art.js", "application/javascript; charset=utf-8"),
+    "/elite-art.js": ("elite-art.js", "application/javascript; charset=utf-8"),
     "/sprites.js": ("sprites.js", "application/javascript; charset=utf-8"),
     "/world-art.js": ("world-art.js", "application/javascript; charset=utf-8"),
     "/sound-bank.js": ("sound-bank.js", "application/javascript; charset=utf-8"),

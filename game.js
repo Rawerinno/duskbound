@@ -1,7 +1,7 @@
 /* Duskbound: Citadel of Embers — original deterministic deckbuilder engine. */
 (function(root,factory){if(typeof module==="object"&&module.exports)module.exports=factory();else root.Duskbound=factory();})(typeof globalThis!=="undefined"?globalThis:this,function(){
 "use strict";
-const VERSION="0.3.1", MAX_ENERGY=3, FLOORS=16, LANES=5;
+const VERSION="0.4.0", MAX_ENERGY=3, FLOORS=16, LANES=5;
 const C=(name,cost,type,text,effects,art=12,rarity="common")=>({name,cost,type,text,effects,art,rarity});
 const CARDS={
   cleave:C("Sundering Arc",1,"Strike","Deal 7 damage.",{damage:7}),
@@ -67,6 +67,12 @@ const ENEMIES=[
 {id:"wyrm",name:"Cinder Wyvern",art:9,hp:48,patterns:[["attack",13],["guard",10],["attack",17]],desc:"A predator born in molten glass."},
 {id:"serpent",name:"Astral Serpent",art:10,hp:42,patterns:[["attack",11],["hex",2],["attack",15]],desc:"Slides between fractured constellations."},
 {id:"monarch",name:"The Sunless Regent",art:11,hp:112,patterns:[["attack",17],["guard",15],["hex",3],["attack",24]],desc:"The crowned hollow at the heart of the citadel."}];
+// Dedicated enemies: none of these monsters can appear in a standard Chamber.
+const ELITES=[
+ {id:"justiciar",name:"Ashen Justiciar",art:16,hp:79,patterns:[["attack",17],["guard",19],["attack",25],["attack",13]],desc:"An executioner forged from the last ashes of the citadel."},
+ {id:"matriarch",name:"Veil Matriarch",art:17,hp:71,patterns:[["hex",7],["attack",20],["guard",15],["attack",24]],desc:"A spectral weaver that feeds on forgotten souls."},
+ {id:"colossus",name:"Obsidian Colossus",art:18,hp:91,patterns:[["guard",22],["attack",23],["attack",14],["attack",28]],desc:"An ancient beast whose obsidian shell hides a restless heart."}
+];
 const TYPES={battle:{name:"Chamber",icon:"⚔"},event:{name:"Event",icon:"?"},elite:{name:"Elite",icon:"✦"},camp:{name:"Sanctum",icon:"♨"},shop:{name:"Bazaar",icon:"◈"},cache:{name:"Relic vault",icon:"◇"},loom:{name:"Eclipse Loom",icon:"☾"},boss:{name:"Regent",icon:"♛"}};
 const RELICS=[
 {id:"amber",name:"Amber Heart",text:"+5 maximum HP and heal 5.",kind:"maxHP",amount:5},
@@ -80,18 +86,18 @@ const RELICS=[
 {id:"eclipse",name:"Eclipse Sigil",text:"From the Loom: +1 Aether on the first turn of every battle.",kind:"energy",amount:1}
 ];
 const QUESTS=[
-{id:"bulwark",ally:"sentinel",name:"Hold the Last Gate",goal:"Generate 18 Guard in a single turn.",metric:"roundGuard",target:18,mode:"max"},
-{id:"flawless",ally:"sentinel",name:"Untouched Oath",goal:"Win two battles without losing any hero HP.",metric:"flawless",target:2},
-{id:"warder",ally:"sentinel",name:"Shield of the Lost",goal:"Absorb 45 incoming damage with Guard.",metric:"blocked",target:45},
-{id:"cascade",ally:"moth",name:"Spellweaver's Trial",goal:"Play four cards in one turn twice.",metric:"chainRounds",target:2},
-{id:"hexer",ally:"moth",name:"The Violet Constellation",goal:"Apply 18 total Venom, Scorch or Frailty.",metric:"afflict",target:18},
-{id:"collector",ally:"moth",name:"Fragments of a Dream",goal:"Obtain three new cards.",metric:"cards",target:3},
-{id:"burst",ally:"fox",name:"Ember Pursuit",goal:"Deal 24 actual damage in one turn.",metric:"roundDamage",target:24,mode:"max"},
-{id:"swift",ally:"fox",name:"Strike Before Dawn",goal:"Win two encounters within three rounds each.",metric:"swift",target:2},
-{id:"elitehunt",ally:"fox",name:"Hunter of Crowns",goal:"Defeat an elite encounter.",metric:"elites",target:1},
-{id:"wander",ally:"dryad",name:"Roots of the Forgotten",goal:"Visit three different non-combat room types.",metric:"explore",target:3,mode:"max"},
-{id:"mercy",ally:"dryad",name:"Life from Ashes",goal:"Restore 24 actual HP (cards, rooms or relics).",metric:"healed",target:24},
-{id:"curious",ally:"dryad",name:"Secrets Beneath the Stone",goal:"Resolve two mysterious events.",metric:"events",target:2}
+{id:"bulwark",ally:"sentinel",name:"Hold the Last Gate",goal:"Generate 26 Guard in a single turn.",metric:"roundGuard",target:26,mode:"max"},
+{id:"flawless",ally:"sentinel",name:"Untouched Oath",goal:"Win three battles without losing any hero HP.",metric:"flawless",target:3},
+{id:"warder",ally:"sentinel",name:"Shield of the Lost",goal:"Absorb 90 incoming damage with Guard.",metric:"blocked",target:90},
+{id:"cascade",ally:"moth",name:"Spellweaver's Trial",goal:"Play four cards in one turn on four occasions.",metric:"chainRounds",target:4},
+{id:"hexer",ally:"moth",name:"The Violet Constellation",goal:"Apply 40 total Venom, Scorch or Frailty.",metric:"afflict",target:40},
+{id:"collector",ally:"moth",name:"Fragments of a Dream",goal:"Obtain six new cards.",metric:"cards",target:6},
+{id:"burst",ally:"fox",name:"Ember Pursuit",goal:"Deal 40 actual damage in one turn.",metric:"roundDamage",target:40,mode:"max"},
+{id:"swift",ally:"fox",name:"Strike Before Dawn",goal:"Win four encounters within three rounds each.",metric:"swift",target:4},
+{id:"elitehunt",ally:"fox",name:"Hunter of Crowns",goal:"Defeat two elite encounters.",metric:"elites",target:2},
+{id:"wander",ally:"dryad",name:"Roots of the Forgotten",goal:"Visit all five non-combat room types.",metric:"explore",target:5,mode:"max"},
+{id:"mercy",ally:"dryad",name:"Life from Ashes",goal:"Restore 55 actual HP (cards, rooms or relics).",metric:"healed",target:55},
+{id:"curious",ally:"dryad",name:"Secrets Beneath the Stone",goal:"Resolve four mysterious events.",metric:"events",target:4}
 ];
 const E=(id,name,art,desc,choices)=>({id,name,art,desc,choices});
 const O=(name,detail,effects)=>({name,detail,effects});
@@ -168,15 +174,18 @@ function questDef(q){return QUESTS.find(x=>x.id===q.id);}
 function advance(s,metric,amount=1){
  if(!(amount>0)||!s.quests)return;
  for(const q of s.quests){const d=questDef(q);if(!d||q.done||d.metric!==metric)continue;q.progress=Math.min(d.target,d.mode==="max"?Math.max(q.progress,amount):q.progress+amount);
-  if(q.progress>=d.target){q.done=true;const ally=ALLIES.find(a=>a.id===d.ally);if(!s.allies.some(a=>a.id===d.ally)&&s.allies.length<2){s.allies.push(...makeParty([d.ally]));s.history.push(ally.name+" answers the contract.");
-   (s.boons??=[]).push(ally.name);if(s.battle)note(s,ally.name+" joins the party!");}}
+  if(q.progress>=d.target){q.done=true;const ally=ALLIES.find(a=>a.id===d.ally),pending=s.pendingAllies??=[];
+   if(!s.allies.some(a=>a.id===d.ally)&&!pending.includes(d.ally)&&!(s.fallenAllies??=[]).includes(d.ally)&&s.allies.length+pending.length<2){
+    pending.push(d.ally);s.history.push(ally.name+" answers the contract and will join at the next battle.");
+    if(s.phase==="battle"&&s.battle)note(s,ally.name+" will join at the next battle.");
+   }}
  }
 }
 function freshContractSeed(){return globalThis.crypto?.getRandomValues?globalThis.crypto.getRandomValues(new Uint32Array(1))[0]:Math.floor(Math.random()*4294967296)>>>0;}
 function createRun(id,seed=Date.now(),contractSeed=freshContractSeed()){
  const hero=HEROES.find(h=>h.id===id);if(!hero)throw Error("Unknown hero");
  const numeric=seedValue(seed);
- const s={version:VERSION,heroId:id,seed:numeric,rng:numeric,hp:hero.hp,maxHp:hero.hp,gold:45,deck:[...hero.deck,"bond","rally","lumen"].map((id,i)=>({id,uid:i+1,up:false})),nextUid:hero.deck.length+4,relics:[],allies:[],quests:[],boons:[],eventHistory:[],explored:[],floor:0,path:[],map:[],phase:"map",battle:null,reward:null,room:null,history:[],victories:0};
+ const s={version:VERSION,heroId:id,seed:numeric,rng:numeric,hp:hero.hp,maxHp:hero.hp,gold:45,deck:[...hero.deck,"bond","rally","lumen"].map((id,i)=>({id,uid:i+1,up:false})),nextUid:hero.deck.length+4,relics:[],allies:[],pendingAllies:[],fallenAllies:[],quests:[],boons:[],eventHistory:[],explored:[],floor:0,path:[],map:[],phase:"map",battle:null,reward:null,room:null,history:[],victories:0};
  s.map=makeMap(s);s.quests=makeQuests({rng:seedValue(contractSeed)});
  // Keep the 0.3.0 world RNG sequence (five historical contract draws), independently of the fresh contracts.
  for(let i=0;i<5;i++)rng(s);return s;
@@ -198,11 +207,22 @@ function enter(s,id){
  if(node.type==="loom"){s.phase="loom";s.event="loom";}
  return true;
 }
+function retireFallen(s){
+ const fallen=s.fallenAllies??=[];
+ for(const a of s.allies.filter(x=>x.hp<=0))if(!fallen.includes(a.id)){fallen.push(a.id);s.history.push(displayName(s,a.uid)+" fell in combat and will not return.");}
+ s.allies=s.allies.filter(a=>a.hp>0&&!fallen.includes(a.id));
+ s.pendingAllies=(s.pendingAllies||[]).filter(id=>!fallen.includes(id));
+}
 function beginBattle(s,type){
+ retireFallen(s);
+ for(const id of s.pendingAllies.splice(0)){
+  if(s.allies.length>=2||s.allies.some(a=>a.id===id)||s.fallenAllies.includes(id))continue;
+  const [a]=makeParty([id]);if(a){s.allies.push(a);(s.boons??=[]).push(ALLIES.find(x=>x.id===id).name);s.history.push(ALLIES.find(x=>x.id===id).name+" joins the party.");}
+ }
  const h=hero(s),tier=s.floor,scale=7+Math.floor(tier/2)*4;
  for(const a of s.allies){a.block=0;a.might=0;a.focus=0;}
- let foes=type==="boss"?[ENEMIES[5]]:type==="elite"?[pick(s,ENEMIES.slice(3,5)),pick(s,ENEMIES.slice(0,3))]:tier>=4&&rng(s)<.58?[pick(s,ENEMIES.slice(0,5)),pick(s,ENEMIES.slice(0,3))]:[pick(s,ENEMIES.slice(0,tier<3?3:5))];
- const enemies=foes.map((e,i)=>{const hp=e.hp+(type==="boss"?118:scale+(type==="elite"?12:0)),power=1+Math.floor(tier/3)+(type==="elite"?3:type==="boss"?5:0);
+ let foes=type==="boss"?[ENEMIES[5]]:type==="elite"?[pick(s,ELITES)]:tier>=4&&rng(s)<.58?[pick(s,ENEMIES.slice(0,5)),pick(s,ENEMIES.slice(0,3))]:[pick(s,ENEMIES.slice(0,tier<3?3:5))];
+ const enemies=foes.map((e,i)=>{const hp=e.hp+(type==="boss"?118:scale+(type==="elite"?5:0)),power=1+Math.floor(tier/3)+(type==="elite"?2:type==="boss"?5:0);
   return {id:e.id,uid:"e"+i,name:e.name,art:e.art,rank:type,hp,maxHp:hp,block:0,poison:h.bonus.poison||0,burn:0,weak:0,pattern:e.patterns.map(([k,v])=>[k,v+(k==="hex"?Math.floor(power/2):power)]),step:0};
  });
  s.battle={enemies,turn:1,energy:MAX_ENERGY+(h.bonus.energy||0)+relicSum(s,"energy"),block:(h.bonus.block||0)+relicSum(s,"guard")+relicSum(s,"roundGuard"),might:(h.bonus.might||0)+relicSum(s,"might"),focus:(h.bonus.focus||0)+relicSum(s,"focus"),draw:shuffle(s,s.deck.map(c=>({...c}))),discard:[],hand:[],target:enemies[0].uid,log:["The chamber stirs. Your move."],fx:[],roundDamage:0,roundGuard:0,roundCards:0,lostHP:0};s.phase="battle";draw(s,5+relicSum(s,"draw"));
@@ -257,18 +277,28 @@ function intentTarget(s,e){
  if(allies.length && (e.step+index+s.floor)%3===1)return allies[(e.step+index)%allies.length].uid;
  return "hero";
 }
-function allyAction(s,a){
- const b=s.battle,def=ALLIES.find(x=>x.id===a.id);if(!def||a.hp<=0||!alive(b).length)return;
+function allyIntent(s,a){
+ const b=s.battle,def=ALLIES.find(x=>x.id===a.id);if(!b||!def||a.hp<=0||!alive(b).length)return null;
  if(a.id==="dryad"){
-   const candidates=[{uid:"hero",hp:s.hp,maxHp:s.maxHp},...s.allies.filter(x=>x.hp>0)].sort((x,y)=>x.hp/x.maxHp-y.hp/y.maxHp);
-   const target=candidates[0];if(target&&target.maxHp-target.hp>=5){let v;if(target.uid==="hero")v=healHero(s,4+Math.min(a.focus,3));else {const unit=partyUnit(s,target.uid),old=unit.hp;unit.hp=Math.min(unit.maxHp,unit.hp+4+Math.min(a.focus,3));v=unit.hp-old;advance(s,"healed",v);}
-     fx(s,a.uid,target.uid,"heal",v);note(s,def.name+" restores "+displayName(s,target.uid)+".");return;}
+  const candidates=[{uid:"hero",hp:s.hp,maxHp:s.maxHp},...s.allies.filter(x=>x.hp>0)].sort((x,y)=>x.hp/x.maxHp-y.hp/y.maxHp);
+  const target=candidates[0];if(target&&target.maxHp-target.hp>=5)return {kind:"heal",target:target.uid,amount:Math.min(target.maxHp-target.hp,4+Math.min(a.focus,3)),guard:0};
  }
  const target=alive(b).find(e=>e.uid===b.target)||alive(b)[0];
- const hit=damage(target,def.attack+(def.type==="Spell"?a.focus:a.might));if(a.id==="sentinel")a.block+=2;fx(s,a.uid,target.uid,def.type==="Spell"?"spell":"strike",hit);dealt(s,hit);
+ return {kind:def.type==="Spell"?"spell":"strike",target:target.uid,amount:def.attack+(def.type==="Spell"?a.focus:a.might),guard:a.id==="sentinel"?2:0};
+}
+function allyAction(s,a){
+ const plan=allyIntent(s,a),def=ALLIES.find(x=>x.id===a.id);if(!plan)return;
+ if(plan.kind==="heal"){
+  let v;if(plan.target==="hero")v=healHero(s,plan.amount);else{const unit=partyUnit(s,plan.target),old=unit.hp;unit.hp=Math.min(unit.maxHp,unit.hp+plan.amount);v=unit.hp-old;advance(s,"healed",v);}
+  fx(s,a.uid,plan.target,"heal",v);note(s,def.name+" restores "+displayName(s,plan.target)+".");return;
+ }
+ const target=alive(s.battle).find(e=>e.uid===plan.target),hit=damage(target,plan.amount);
+ fx(s,a.uid,target.uid,plan.kind,hit);dealt(s,hit);
+ if(plan.guard){a.block+=plan.guard;fx(s,a.uid,a.uid,"guard",plan.guard);}
  note(s,def.name+" hits "+target.name+" · "+hit);
 }
 function check(s){
+ retireFallen(s);
  if(s.hp<=0){s.hp=0;s.phase="defeat";return;}
  if(!alive(s.battle).length){
   s.victories++;if(s.battle.lostHP===0)advance(s,"flawless");if(s.battle.turn<=3)advance(s,"swift");if(s.room.type==="elite")advance(s,"elites");
@@ -288,6 +318,7 @@ function endTurn(s){
   if(kind==="attack"){const hit=e.weak?Math.floor(power*.75):power,block=a?a.block:b.block,blocked=Math.min(block,hit),lost=hit-blocked;if(a){a.block-=blocked;a.hp=Math.max(0,a.hp-lost);}else{b.block-=blocked;s.hp=Math.max(0,s.hp-lost);b.lostHP+=lost;}advance(s,"blocked",blocked);fx(s,e.uid,target,lost?"enemyAttack":"guard",lost||blocked);note(s,e.name+" → "+name+" · "+lost+" HP");}
   if(kind==="guard"){e.block+=power;fx(s,e.uid,e.uid,"guard",power);note(s,e.name+" gains "+power+" guard.");}
   if(kind==="hex"){if(a)a.hp=Math.max(0,a.hp-power);else{s.hp=Math.max(0,s.hp-power);b.lostHP+=power;}fx(s,e.uid,target,"spell",power);note(s,e.name+" drains "+name+" · "+power+" HP");}
+  if(a&&a.hp===0){fx(s,e.uid,a.uid,"fallen",0);note(s,displayName(s,a.uid)+" has fallen permanently.");}
   if(e.weak)e.weak--;e.step++;
   if(s.hp===0)break;
  }
@@ -298,7 +329,7 @@ function addCard(s,id){if(!CARDS[id])return false;s.deck.push({id,uid:s.nextUid+
 function grantRelic(s,id){const r=RELICS.find(r=>r.id===id);if(!r||s.relics.includes(id))return false;s.relics.push(id);if(r.kind==="maxHP"){s.maxHp+=r.amount;healHero(s,r.amount);}return true;}
 function leave(s){const was=s.room?.type;s.floor++;s.room=null;s.battle=null;s.reward=null;s.event=null;s.phase=s.hp<=0?"defeat":was==="boss"?"victory":"map";return true;}
 function reward(s,id=null){if(s.phase!=="reward")return false;if(id&&!s.reward.cards.includes(id))return false;if(id)addCard(s,id);if(s.reward.relic)grantRelic(s,s.reward.relic);return leave(s);}
-function rest(s){if(s.phase!=="camp")return false;healHero(s,Math.ceil(s.maxHp*.25));for(const a of s.allies){const old=a.hp;a.hp=Math.min(a.maxHp,a.hp+Math.ceil(a.maxHp*.5));advance(s,"healed",a.hp-old);}return leave(s);}
+function rest(s){if(s.phase!=="camp")return false;healHero(s,Math.ceil(s.maxHp*.25));for(const a of s.allies.filter(a=>a.hp>0)){const old=a.hp;a.hp=Math.min(a.maxHp,a.hp+Math.ceil(a.maxHp*.5));advance(s,"healed",a.hp-old);}return leave(s);}
 function upgrade(s,uid){if(s.phase!=="camp")return false;const c=s.deck.find(c=>c.uid===uid&&!c.up);if(!c)return false;c.up=true;return leave(s);}
 function purge(s,uid){if(!["camp","shop"].includes(s.phase)||s.gold<30||s.deck.length<=8||(s.phase==="shop"&&s.shopPurged))return false;const i=s.deck.findIndex(c=>c.uid===uid);if(i<0)return false;s.gold-=30;s.deck.splice(i,1);if(s.phase==="camp")return leave(s);s.shopPurged=true;return true;}
 function attune(s){if(s.phase!=="camp")return false;s.maxHp+=3;healHero(s,3);return leave(s);}
@@ -319,17 +350,18 @@ function applyEffects(s,e,changes){
  if(e.remove)for(let n=0;n<e.remove&&s.deck.length>8;n++){const basics=s.deck.filter(x=>CARDS[x.id].rarity==="common");const c=pick(s,basics.length?basics:s.deck);if(c){s.deck=s.deck.filter(x=>x.uid!==c.uid);changes.push("Removed "+CARDS[c.id].name);}}
  if(e.relic||e.eclipse){const id=e.eclipse?"eclipse":pick(s,regularRelics(s))?.id;if(id&&grantRelic(s,id))changes.push("Relic: "+RELICS.find(r=>r.id===id).name);else{s.gold+=25;changes.push("+25 embers");}}
 }
-function chooseEvent(s,i){if(!canChoose(s,i))return false;const event=eventData(s),choice=event.choices[i],changes=[];applyEffects(s,choice.effects,changes);if(s.phase==="event")advance(s,"events");s.history.push(event.name+" — "+choice.name+(changes.length?": "+changes.join(" · "):""));s.eventResult={name:event.name,choice:choice.name,changes:changes.length?changes:["No change."]};return leave(s);}
-function validSave(s){return !!(s&&[VERSION,"0.3.0","0.2.1","0.2.0","0.1.0"].includes(s.version)&&HEROES.some(h=>h.id===s.heroId)&&Array.isArray(s.deck)&&s.deck.every(c=>CARDS[c.id])&&Array.isArray(s.map)&&Array.isArray(s.path)&&["map","battle","reward","camp","shop","cache","event","loom","victory","defeat"].includes(s.phase)&&Number.isFinite(s.hp)&&s.hp>=0);}
+function chooseEvent(s,i){if(!canChoose(s,i))return false;const event=eventData(s),choice=event.choices[i],changes=[],oldCards=new Set(s.deck.map(c=>c.uid)),oldRelics=new Set(s.relics);applyEffects(s,choice.effects,changes);if(s.phase==="event")advance(s,"events");s.history.push(event.name+" — "+choice.name+(changes.length?": "+changes.join(" · "):""));s.eventResult={name:event.name,choice:choice.name,changes:changes.length?changes:["No change."],items:[...s.deck.filter(c=>!oldCards.has(c.uid)).map(c=>({kind:"card",card:{...c}})),...s.relics.filter(id=>!oldRelics.has(id)).map(id=>({kind:"relic",id}))]};return leave(s);}
+function validSave(s){return !!(s&&[VERSION,"0.3.1","0.3.0","0.2.1","0.2.0","0.1.0"].includes(s.version)&&HEROES.some(h=>h.id===s.heroId)&&Array.isArray(s.deck)&&s.deck.every(c=>CARDS[c.id])&&Array.isArray(s.map)&&Array.isArray(s.path)&&["map","battle","reward","camp","shop","cache","event","loom","victory","defeat"].includes(s.phase)&&Number.isFinite(s.hp)&&s.hp>=0);}
 function migrateSave(s){
  if(!validSave(s))return null;
  if(!Array.isArray(s.allies))s.allies=[];
- if(![VERSION,"0.3.0"].includes(s.version)){
+ if(![VERSION,"0.3.1","0.3.0"].includes(s.version)){
   for(let i=0;i<s.map.length;i++)for(const n of s.map[i]){n.x=s.map[i].length===1?50:9+(n.col/(s.map[i].length-1))*82;n.y=0;n.next=(s.map[i+1]||[]).filter(m=>m.type==="boss"||Math.abs(n.col-m.col)<=1).map(m=>m.id);}
   s.quests=s.allies.length?[]:makeQuests(s);s.boons=[];s.eventHistory=[];s.explored=[];
   if(s.battle){Object.assign(s.battle,{fx:[],roundCards:0,roundGuard:0,roundDamage:0,lostHP:0});}
  }
+ s.pendingAllies??=[];s.fallenAllies??=[];retireFallen(s);
  s.version=VERSION;return s;
 }
-return {VERSION,FLOORS,LANES,CARDS,HEROES,ALLIES,ENEMIES,TYPES,RELICS,QUESTS,EVENTS,LOOM,createRun,seedValue,makeParty,hero,available,canEnter,enter,cardData,describe,play,selectTarget,intent,intentTarget,displayName,targetKind,legalTargets,endTurn,reward,rest,upgrade,purge,attune,buy,claim,exitShop,eventData,canChoose,chooseEvent,questDef,validSave,migrateSave};
+return {VERSION,FLOORS,LANES,CARDS,HEROES,ALLIES,ENEMIES,ELITES,TYPES,RELICS,QUESTS,EVENTS,LOOM,createRun,seedValue,makeParty,hero,available,canEnter,enter,cardData,describe,play,selectTarget,intent,intentTarget,allyIntent,displayName,targetKind,legalTargets,endTurn,reward,rest,upgrade,purge,attune,buy,claim,exitShop,eventData,canChoose,chooseEvent,questDef,validSave,migrateSave};
 });

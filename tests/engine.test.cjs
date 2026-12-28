@@ -36,9 +36,11 @@ test("combat reward, room routing and boss completion",()=>{
  assert.equal(D.reward(s,"notcard"),false);assert.equal(D.reward(s,card),true);assert.equal(s.deck.length,size+1);assert.equal(s.floor,1);assert.deepEqual(D.available(s).map(x=>x.id).sort(),[...next].sort());
  s.floor=15;s.phase="map";s.path.push(s.map[14][0].id);assert.ok(D.enter(s,"15-0"));assert.equal(s.battle.enemies[0].id,"monarch");assert.ok(s.battle.enemies[0].maxHp>=190);s.battle.enemies[0].hp=1;s.battle.hand=[{id:"cleave",uid:300,up:false}];D.play(s,300,"e0");D.reward(s);assert.equal(s.phase,"victory");
 });
-test("harder enemies: early scaled and elite squad and late boss",()=>{
+test("dedicated elite monsters are stronger, unique, and never found in ordinary chambers",()=>{
  const s=start();const e=s.battle.enemies[0],base=D.ENEMIES.find(x=>x.id===e.id);assert.ok(e.maxHp>base.hp);assert.ok(e.pattern[0][1]>base.patterns[0][1]||e.pattern[0][0]==="hex");
- const a=D.createRun("vela",66),node=a.map.flat().find(n=>n.type==="elite");a.floor=node.row;a.path=[a.map[node.row-1].find(n=>n.next.includes(node.id)).id];assert.ok(D.enter(a,node.id));assert.equal(a.battle.enemies.length,2);assert.ok(a.battle.enemies.every(x=>x.maxHp>D.ENEMIES.find(n=>n.id===x.id).hp+10));
+ const seen=new Set(),normalIds=new Set(D.ENEMIES.map(e=>e.id));assert.equal(D.ELITES.length,3);
+ for(let seed=0;seed<100;seed++){const a=D.createRun("vela",seed),node=a.map.flat().find(n=>n.type==="elite");a.floor=node.row;a.path=[a.map[node.row-1].find(n=>n.next.includes(node.id)).id];assert.ok(D.enter(a,node.id));assert.equal(a.battle.enemies.length,1);const elite=a.battle.enemies[0];seen.add(elite.id);assert.ok(!normalIds.has(elite.id));assert.ok(elite.maxHp>D.ELITES.find(n=>n.id===elite.id).hp);assert.ok(elite.art>=16);}
+ assert.equal(seen.size,3);
 });
 test("sanctum healing, upgrades, attune, purge and shop",()=>{
  const s=D.createRun("selka",5);s.phase="camp";s.room={type:"camp"};s.hp=10;D.rest(s);assert.equal(s.hp,25);
@@ -56,15 +58,39 @@ test("all 18 events and all four Loom choices work, are deterministic, and prese
  }
  const s=D.createRun("vela",13);s.phase="loom";s.event="loom";s.room={type:"loom"};let hp=s.maxHp;assert.ok(D.chooseEvent(s,0));assert.ok(s.relics.includes("eclipse"));assert.equal(s.maxHp,hp-8);
 });
-test("quest recruitment from actual combat and subsequent ally targeting",()=>{
+test("quest completion in battle queues the companion; only the next battle activates it",()=>{
  const s=start("vela",42),b=s.battle;s.quests=[{id:"bulwark",progress:0,done:false},{id:"collector",progress:0,done:false}];
- b.hand=[{id:"bond",uid:91},{id:"resolve",uid:92},{id:"ward",uid:93}];assert.equal(s.allies.length,0);
- assert.ok(D.play(s,91,"hero"));assert.equal(s.quests[0].progress,11);assert.ok(D.play(s,92,"hero"));assert.ok(s.quests[0].done);assert.equal(s.allies[0].id,"sentinel");
- assert.ok(D.play(s,93,"ally-sentinel"));assert.equal(s.allies[0].block,6);assert.equal(s.allies.length,1);assert.equal(D.play(s,93,"ally-sentinel"),false);assert.equal(s.boons[0],"Cinder Sentinel");
+ b.hand=[{id:"bond",uid:91},{id:"bond",uid:92},{id:"ward",uid:93}];assert.equal(s.allies.length,0);
+ assert.ok(D.play(s,91,"hero"));assert.equal(s.quests[0].progress,11);assert.ok(D.play(s,92,"hero"));assert.ok(D.play(s,93,"hero"));assert.ok(s.quests[0].done);assert.deepEqual(s.pendingAllies,["sentinel"]);assert.equal(s.allies.length,0);assert.equal(s.boons.length,0);
+ b.hand=[{id:"ward",uid:99}];assert.ok(!D.legalTargets(s,99).includes("ally-sentinel"));assert.ok(D.endTurn(s));assert.equal(s.allies.length,0);assert.ok(!b.fx.some(f=>f.source==="ally-sentinel"));
+ b.energy=3;b.enemies[0].hp=1;b.hand=[{id:"cleave",uid:95}];assert.ok(D.play(s,95,"e0"));assert.ok(D.reward(s));assert.equal(s.allies.length,0);
+ const next=D.available(s)[0];next.type="battle";assert.ok(D.enter(s,next.id));assert.equal(s.allies[0].id,"sentinel");assert.deepEqual(s.pendingAllies,[]);assert.equal(s.boons[0],"Cinder Sentinel");assert.equal(s.allies[0].hp,28);
+ s.battle.hand=[{id:"ward",uid:100}];assert.ok(D.play(s,100,"ally-sentinel"));assert.equal(s.allies[0].block,6);
 });
 test("quest exploration and event reward; invalid paid choice does not consume resources",()=>{
- const s=D.createRun("vela",5);s.quests=[{id:"curious",progress:1,done:false},{id:"collector",progress:2,done:false}];s.phase="event";s.event="moth";s.room={type:"event"};assert.ok(D.chooseEvent(s,0));assert.ok(s.quests.every(q=>q.done));assert.equal(s.allies.length,2);
+ const s=D.createRun("vela",5);s.quests=[{id:"curious",progress:3,done:false},{id:"collector",progress:5,done:false}];s.phase="event";s.event="moth";s.room={type:"event"};assert.ok(D.chooseEvent(s,0));assert.ok(s.quests.every(q=>q.done));assert.equal(s.allies.length,0);assert.deepEqual(s.pendingAllies.sort(),["dryad","moth"]);assert.equal(s.eventResult.items.length,1);assert.equal(s.eventResult.items[0].kind,"card");assert.ok(s.deck.some(c=>c.uid===s.eventResult.items[0].card.uid));
  const a=D.createRun("vela",66);a.phase="event";a.room={type:"event"};a.event="wishing";a.gold=0;const copy=JSON.stringify(a);assert.equal(D.chooseEvent(a,0),false);assert.equal(JSON.stringify(a),copy);
+ const r=D.createRun("vela",13);r.phase="event";r.room={type:"event"};r.event="altar";assert.ok(D.chooseEvent(r,0));assert.equal(r.eventResult.items[0].kind,"relic");assert.ok(r.relics.includes(r.eventResult.items[0].id));
+});
+test("fallen pets never revive and surviving HP carries to the next battle",()=>{
+ const s=D.createRun("vela",42);s.allies=D.makeParty(["fox","sentinel"]);s.allies[0].hp=9;s.allies[1].hp=7;s.hp=49;D.enter(s,"0-0");assert.equal(s.hp,49);assert.equal(s.allies[0].hp,9);assert.equal(s.allies[1].hp,7);
+ const b=s.battle,e=b.enemies[0];e.hp=e.maxHp=100;e.pattern=[["attack",50]];e.step=1;
+ assert.equal(D.intentTarget(s,e),"ally-sentinel");assert.ok(D.endTurn(s));assert.deepEqual(s.fallenAllies,["sentinel"]);assert.equal(s.allies.length,1);assert.ok(b.fx.some(f=>f.kind==="fallen"&&f.target==="ally-sentinel"));
+ assert.equal(s.allies[0].hp,9);assert.equal(s.hp,49);
+ b.energy=3;e.hp=1;b.hand=[{id:"cleave",uid:90}];D.play(s,90,"e0");D.reward(s);
+ const n=D.available(s)[0];n.type="battle";assert.ok(D.enter(s,n.id));assert.equal(s.hp,49);assert.equal(s.allies[0].hp,9);assert.equal(s.allies.length,1);
+ s.phase="camp";s.room={type:"camp"};D.rest(s);assert.ok(s.allies[0].hp>9);assert.ok(!s.allies.some(a=>a.id==="sentinel"));assert.deepEqual(s.fallenAllies,["sentinel"]);
+});
+test("companion preview uses the same action and target as resolution",()=>{
+ const s=D.createRun("vela",42);s.allies=D.makeParty(["dryad","sentinel"]);s.hp=40;D.enter(s,"0-0");const b=s.battle,e=b.enemies[0];e.hp=e.maxHp=100;e.pattern=[["guard",1]];
+ const healer=D.allyIntent(s,s.allies[0]);assert.deepEqual(healer,{kind:"heal",target:"hero",amount:4,guard:0});
+ const sentinel=D.allyIntent(s,s.allies[1]);assert.equal(sentinel.target,e.uid);assert.equal(sentinel.guard,2);D.endTurn(s);
+ assert.ok(b.fx.some(f=>f.source==="ally-dryad"&&f.target==="hero"&&f.amount===healer.amount));
+ assert.ok(b.fx.some(f=>f.source==="ally-sentinel"&&f.kind==="guard"&&f.amount===2));
+});
+test("migration retires zero-HP companions without resetting living ones",()=>{
+ const a=D.createRun("vela",42);a.version="0.3.1";a.allies=D.makeParty(["fox","moth"]);a.allies[0].hp=0;a.allies[1].hp=8;delete a.fallenAllies;delete a.pendingAllies;
+ D.migrateSave(a);assert.deepEqual(a.fallenAllies,["fox"]);assert.equal(a.allies.length,1);assert.equal(a.allies[0].hp,8);assert.ok(D.enter(a,"0-0"));assert.equal(a.allies[0].hp,8);
 });
 test("companions take turns and enemy intent resolves against predicted ally",()=>{
  const s=D.createRun("vela",42);s.allies=D.makeParty(["fox","moth"]);D.enter(s,"0-0");const b=s.battle,e=b.enemies[0];e.hp=e.maxHp=100;e.pattern=[["attack",9]];e.step=1;
