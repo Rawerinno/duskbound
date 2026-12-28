@@ -2,7 +2,7 @@
 (()=>{
 "use strict";
 const bank=window.DUSK_SOUND_BANK||{},preloaded={},aliases={
- ui:"click",hover:"click",card:"card",invalid:"deny",strike:"hit",enemyAttack:"hit",spell:"hit",guard:"guard",heal:"heal",buff:"heal",poison:"hit",burn:"hit",damage:"hit",venom:"card",scorch:"card",frailty:"card",room:"click",event:"confirm",reward:"confirm",recruit:"confirm",defeat:"deny",victory:"confirm",turn:"click",shop:"confirm",loom:"click",select:"click",fallen:"fallen"
+ ui:"click",hover:"click",card:"card",invalid:"deny",strike:"hit",enemyAttack:"hit",spell:"hit",guard:"guard",heal:"heal",buff:"heal",poison:"hit",burn:"hit",damage:"hit",venom:"card",scorch:"card",frailty:"card",room:"click",event:"confirm",reward:"confirm",recruit:"confirm",defeat:"deny",victory:"confirm",turn:"click",shop:"confirm",loom:"click",select:"click",fallen:"fallen",mark:"card",chill:"card",vulnerable:"card",thorns:"hit",regen:"heal",aegis:"guard"
 };
 let enabled=true,volume=.25;try{enabled=localStorage.getItem("duskbound-sound")!=="off";const stored=localStorage.getItem("duskbound-volume");if(stored!==null&&Number.isFinite(Number(stored)))volume=Math.max(0,Math.min(1,Number(stored)));}catch(_){}
 let unlock=false,last=0,active=null;
