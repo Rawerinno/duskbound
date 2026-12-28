@@ -13,7 +13,7 @@ import urllib.request
 import webbrowser
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
-VERSION = "0.2.1"
+VERSION = "0.3.0"
 APP = "duskbound"
 DEFAULT_PORT = 8769
 ROOT = Path(__file__).resolve().parent
@@ -24,6 +24,9 @@ ASSETS = {
     "/art.js": ("art.js", "application/javascript; charset=utf-8"),
     "/cards-art.js": ("cards-art.js", "application/javascript; charset=utf-8"),
     "/sprites.js": ("sprites.js", "application/javascript; charset=utf-8"),
+    "/world-art.js": ("world-art.js", "application/javascript; charset=utf-8"),
+    "/sound-bank.js": ("sound-bank.js", "application/javascript; charset=utf-8"),
+    "/sound.js": ("sound.js", "application/javascript; charset=utf-8"),
     "/game.js": ("game.js", "application/javascript; charset=utf-8"),
     "/app.js": ("app.js", "application/javascript; charset=utf-8"),
 }
@@ -74,7 +77,7 @@ def handler_for(root, token):
             self.send_header("X-Content-Type-Options", "nosniff")
             self.send_header("X-Frame-Options", "DENY")
             self.send_header("Referrer-Policy", "no-referrer")
-            self.send_header("Content-Security-Policy", "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; connect-src 'self'; object-src 'none'; frame-ancestors 'none'; base-uri 'none'; form-action 'none'")
+            self.send_header("Content-Security-Policy", "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; media-src 'self' data:; connect-src 'self'; object-src 'none'; frame-ancestors 'none'; base-uri 'none'; form-action 'none'")
             self.end_headers()
             if not head:
                 try:

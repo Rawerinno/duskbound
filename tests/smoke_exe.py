@@ -24,13 +24,13 @@ with tempfile.TemporaryDirectory() as tmp:
                 with urllib.request.urlopen(url + "/api/launcher-health", timeout=2) as r:
                     health = json.load(r)
                 assert health["app"] == "duskbound" and health["token"] == info["token"]
-                assert health["version"] == "0.2.1"
+                assert health["version"] == "0.3.0"
                 break
             except (OSError, ValueError, KeyError):
                 time.sleep(.2)
         else:
             raise RuntimeError("Bundled launcher did not start.")
-        for path, text in [("/", b"DUSKBOUND"), ("/game.js", b"createRun"), ("/app.js", b"renderSelect"), ("/art.js", b"data:image/webp"), ("/cards-art.js", b"DUSK_CARD_ART"), ("/sprites.js", b"DUSK_SPRITES"), ("/style.css", b"champion-stage")]:
+        for path, text in [("/", b"DUSKBOUND"), ("/game.js", b"createRun"), ("/app.js", b"renderSelect"), ("/art.js", b"data:image/webp"), ("/cards-art.js", b"DUSK_CARD_ART"), ("/sprites.js", b"DUSK_SPRITES"), ("/world-art.js", b"DUSK_WORLD_ART"), ("/sound-bank.js", b"DUSK_SOUND_BANK"), ("/sound.js", b"DuskSound"), ("/style.css", b"ascent-map")]:
             with urllib.request.urlopen(url + path, timeout=3) as r:
                 body = r.read()
                 assert r.status == 200 and text in body, path

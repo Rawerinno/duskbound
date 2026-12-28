@@ -31,29 +31,39 @@ async function drag(page,card,target,valid){
 (async()=>{let browser;try{
  const url=await ready();browser=await chromium.launch({headless:true});const page=await browser.newPage({viewport:sizes[1]});const errors=[];page.on("pageerror",err=>{errors.push(String(err));console.error("PAGE ERROR:",err)});
  const state=()=>page.evaluate(()=>JSON.parse(localStorage.getItem("duskbound-run")));
+ async function resume(mutator){if(mutator)await page.evaluate(mutator);await page.reload();await page.getByRole("button",{name:/Continue saved expedition/}).click();}
+ await page.addInitScript(()=>{window.soundPlays=[];const play=HTMLMediaElement.prototype.play;HTMLMediaElement.prototype.play=function(){window.soundPlays.push(this.src.slice(0,30));return play.call(this);}});
  await page.goto(url);assert.deepEqual(errors,[]);await page.locator(".hero-tile").first().waitFor({timeout:10000});assert.equal(await page.locator(".hero-tile").count(),6);
  assert.match(await page.locator(".champion-portrait").evaluate(x=>getComputedStyle(x).backgroundImage),/data:image\/webp/);
- assert.equal(await page.locator(".ally-choice").count(),4);
- await fits(page,".hero-tile,.ally-choice,.start,.champion-stage");
- fs.mkdirSync(path.join(root,"test-artifacts"),{recursive:true});await page.screenshot({path:path.join(root,"test-artifacts","champions-desktop.png")});
- await page.getByRole("button",{name:"Nymm — The Thornspeaker"}).click();assert.equal(await page.locator(".champion-plaque h2").textContent(),"Nymm");
- await page.evaluate(()=>{Date.now=()=>3});
- await page.getByRole("button",{name:/BEGIN EXPEDITION/}).click();assert.equal(await page.locator(".route-node.reachable").count(),5);assert.equal(await page.locator(".route-node").count(),76);
- await fits(page,".route-node,.map-footer");assert.ok((await page.locator(".map-footer").boundingBox()).height<=48,"Map footer must remain compact");await page.screenshot({path:path.join(root,"test-artifacts","route-desktop.png")});
- await page.locator(".route-node.reachable").first().click();await page.locator(".hand .card").first().waitFor();assert.equal(await page.locator(".hand .card").count(),5);assert.equal(await page.locator(".enemy").count(),1);assert.equal(await page.locator(".ally").count(),2);
+ assert.equal(await page.locator(".ally-choice").count(),0);
+ await fits(page,".hero-tile,.start,.champion-stage,.seed-input");fs.mkdirSync(path.join(root,"test-artifacts"),{recursive:true});await page.screenshot({path:path.join(root,"test-artifacts","champions-desktop.png")});
+ await page.getByRole("button",{name:"Nymm — The Thornspeaker"}).click();assert.equal(await page.locator(".champion-plaque h2").textContent(),"Nymm");await page.locator("#seed-input").fill("3");
+ await page.getByRole("button",{name:/BEGIN EXPEDITION/}).click();assert.equal(await page.locator(".route-node.reachable").count(),3);
+ const initial=await state();assert.equal(initial.seed,3);assert.equal(initial.allies.length,0);assert.equal(await page.locator(".route-node").count(),initial.map.flat().length);assert.equal(await page.locator(".route-node.loom").count(),1);assert.equal(await page.locator(".quest-card").count(),2);
+ const startNode=await page.locator(".route-node.reachable").first().boundingBox(),boss=await page.locator(".route-node.boss").boundingBox();assert.ok(startNode.y>boss.y+200);
+ await fits(page,".route-node,.map-footer");await page.screenshot({path:path.join(root,"test-artifacts","route-desktop.png")});
+ await page.locator("#nav-quests").click();assert.equal(await page.locator("#modal .quest-card").count(),2);await page.locator("#close").click();
+ await page.locator(".route-node.reachable").first().click();await page.locator(".hand .card").first().waitFor();assert.equal(await page.locator(".hand .card").count(),5);assert.equal(await page.locator(".enemy").count(),1);assert.equal(await page.locator(".ally").count(),0);
  await page.waitForFunction(()=>[...document.querySelectorAll(".combat-sprite")].every(x=>x.complete&&x.naturalWidth>0));
- await fits(page,".combatant,.hand .card,.end-turn,.aether-orb");
- await page.screenshot({path:path.join(root,"test-artifacts","battle-desktop.png")});
+ await fits(page,".combatant,.hand .card,.end-turn,.aether-orb");await page.screenshot({path:path.join(root,"test-artifacts","battle-desktop.png")});
  const before=await state(),attack=page.locator(".hand [data-target-kind=enemy]:enabled").first();
+ await attack.click();await page.keyboard.press("1");assert.deepEqual(await state(),before,"click and keyboard must not cast");
  await drag(page,attack,page.locator('[data-drop-target="hero"]'),false);assert.deepEqual(await state(),before);
- await drag(page,attack,page.locator('[data-drop-target="e0"]'),true);
- let after=await state();assert.equal(after.battle.energy,before.battle.energy-1);assert.ok(after.battle.enemies[0].poison>before.battle.enemies[0].poison);
- const ward=page.locator(".hand .card").filter({has:page.locator("h3",{hasText:"Ward"})});assert.equal(await ward.count(),1);
- await drag(page,ward,page.locator('[data-drop-target="ally-sentinel"]'),true);
- after=await state();assert.equal(after.allies[0].block,6);assert.equal(after.battle.block,before.battle.block);
- await page.getByRole("button",{name:/END TURN/}).click();await page.locator(".round").filter({hasText:"ROUND 2"}).waitFor();
+ await drag(page,attack,page.locator('[data-drop-target="e0"]'),true);let after=await state();assert.equal(after.battle.energy,before.battle.energy-1);assert.ok(after.battle.enemies[0].poison>before.battle.enemies[0].poison);assert.ok(await page.evaluate(()=>window.soundPlays.length>0));
+ // Controlled near-completion fixture: the actual guard action below earns the sentinel.
+ await resume(()=>{const s=JSON.parse(localStorage.getItem("duskbound-run"));s.quests=[{id:"warder",progress:40,done:false},{id:"collector",progress:0,done:false}];s.battle.enemies[0].pattern=[["attack",10]];s.battle.enemies[0].step=0;localStorage.setItem("duskbound-run",JSON.stringify(s));});
+ const ward=page.locator(".hand .card").filter({has:page.locator("h3",{hasText:"Oath of Two"})});assert.equal(await ward.count(),1);
+ await drag(page,ward,page.locator('[data-drop-target="hero"]'),true);after=await state();assert.equal(after.battle.block,11);
+ await page.getByRole("button",{name:/END TURN/}).click();await page.locator(".round").filter({hasText:"ROUND 2"}).waitFor();assert.equal((await state()).allies[0].id,"sentinel");assert.equal(await page.locator(".ally").count(),1);
+ await resume(()=>{const s=JSON.parse(localStorage.getItem("duskbound-run"));s.battle.hand=[{id:"ward",uid:999,up:false},...s.battle.hand.slice(0,4)];localStorage.setItem("duskbound-run",JSON.stringify(s));});
+ const support=page.locator('.hand [data-card-uid="999"]');await drag(page,support,page.locator('[data-drop-target="ally-sentinel"]'),true);assert.equal((await state()).allies[0].block,6);
  await page.locator("#nav-deck").click();assert.equal(await page.locator("#modal .card").count(),8);await page.locator(".pagination button").last().click();assert.equal(await page.locator("#modal .card").count(),5);await page.locator("#close").click();
- await page.setViewportSize({width:390,height:844});await page.screenshot({path:path.join(root,"test-artifacts","battle-mobile.png")});
- await page.reload();await page.getByRole("button",{name:/Continue saved expedition/}).click();assert.match(await page.locator(".round").textContent(),/ROUND 2/);assert.deepEqual(errors,[]);
- console.log("Character selection, sprite art, 76-node map, viewport fit (4 sizes), invalid drop, enemy attack, ally buff, deck pagination and save/resume passed.");
+ await page.locator("#sound-toggle").click();assert.equal(await page.evaluate(()=>DuskSound.enabled()),false);await page.locator("#sound-toggle").click();assert.equal(await page.evaluate(()=>DuskSound.enabled()),true);
+ await page.setViewportSize({width:390,height:844});await page.screenshot({path:path.join(root,"test-artifacts","battle-mobile.png")});await resume();assert.match(await page.locator(".round").textContent(),/ROUND 2/);
+ // Seeded event and rare room fixtures still go through the public choice engine.
+ await resume(()=>{let s=Duskbound.createRun("vela",5);s.phase="event";s.event="garden";s.room={type:"event"};s.hp=40;localStorage.setItem("duskbound-run",JSON.stringify(s));});
+ assert.match(await page.locator(".event-content h1").textContent(),/Garden of Glass/);await fits(page,".event-choice,.event-panel");await page.screenshot({path:path.join(root,"test-artifacts","event-desktop.png")});await page.getByRole("button",{name:/Harvest the petals/}).click();assert.equal((await state()).hp,52);assert.equal((await state()).phase,"map");
+ await resume(()=>{let s=Duskbound.createRun("vela",5);s.phase="loom";s.event="loom";s.room={type:"loom"};localStorage.setItem("duskbound-run",JSON.stringify(s));});
+ await fits(page,".event-choice,.event-panel");await page.screenshot({path:path.join(root,"test-artifacts","loom-desktop.png")});await page.getByRole("button",{name:/Weave the Eclipse Sigil/}).click();assert.ok((await state()).relics.includes("eclipse"));assert.equal((await state()).maxHp,68);
+ assert.deepEqual(errors,[]);console.log("New campaign: seed, ascending map, no-click casting, drag, sound, companion recruitment, support, event, Loom, save and viewport tests passed.");
  }finally{if(browser)await browser.close();server.kill();fs.rmSync(directory,{recursive:true,force:true});}})().catch(e=>{console.error(e);process.exitCode=1;});

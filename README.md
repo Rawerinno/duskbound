@@ -1,42 +1,41 @@
 # Duskbound: Citadel of Embers
 
-**v0.2.1 — Party & the Ember Citadel**
+**v0.3.0 — The Eclipse Ascent**
 
 An original single-player fantasy roguelike deckbuilder built in HTML, CSS and JavaScript. No server, dependency installation, account, LLM or network connection is required to play.
 
 ## Play
 
-**Windows (recommended):** Download `Duskbound.exe` from the latest GitHub release and double-click it. Your default browser opens automatically at http://127.0.0.1:8769. The executable contains all game files and Python; no installation, internet, or Ollama is required. Keep its small console window open while playing; close it to stop. If Windows SmartScreen displays an unsigned-app warning, verify the release checksums and publisher/source before deciding whether to run it.
+**Windows (recommended):** Download `Duskbound.exe` from the latest GitHub release and double-click it. Your default browser opens automatically at http://127.0.0.1:8769. The executable contains every game asset and Python; no installation, internet, or Ollama is required. Keep its console open while playing; close it to stop. If Windows SmartScreen warns about an unsigned application, verify the release checksums and publisher/source before deciding whether to run.
 
-Your run is stored in the browser's local storage at the fixed launcher address. Use the same browser/profile and address on future launches. Saves made in the previous ZIP's `file://` page are not automatically transferred to the local-server address. Close the previous launcher before running the new executable. Older local-server saves are migrated and gain two default companions; start a new expedition to get the larger map and expanded starter deck.
+**Important:** Close the previous launcher first. Existing local-server saves retain their old map, deck, and recruited companions. Begin a **new expedition** to get the bottom-to-top procedural campaign, new contracts and difficulty. Use the same browser/profile and launcher address for saved runs. Portable ZIP `file://` saves are stored separately.
 
-**Portable alternative:** Download the release ZIP, extract it, and open `index.html`. Alternatively clone the repository. Use `python launch.py` from the source directory to launch the same local game if you have Python installed.
+**Portable:** Extract the ZIP and open `index.html`, or clone this repository. Run `python launch.py` from the source directory to launch the same local game.
 
-## Game features
+## Campaign
 
-- Six playable champions: Vela the Brasswarden, Orren the Glass Oracle, Nymm the Thornspeaker, Irix the Moth Saint, Brann the Iron Kiln and Selka the Red Apothecary. Each has a thirteen-card starting deck, unique playstyle and signature passive.
-- 39 original cards with distinct artwork, six original enemy types, multiple-enemy encounters, elite squads and the Sunless Regent boss.
-- Turn-based card battles: Aether, draw/discard piles, target selection, guard, Might, Focus, Venom, Scorch and Frailty.
-- Sixteen branching chambers on five lanes (76 route nodes); procedurally shuffled route and seeded encounter and reward selection. Skirmishes, elites, rest/upgrade sanctums, bazaars and relic vaults.
-- Earn embers, choose card rewards, purchase cards, collect relics and improve your deck as you progress.
-- Four selectable companions; recruit two to fight alongside you. Target any living party member with support cards. Companions act automatically on End Turn.
-- Full-body original combat sprites, card illustrations, room backgrounds, viewport-fit layout, drag-and-drop feedback, reduced-motion support and keyboard shortcuts.
+- Six playable champions: Vela the Brasswarden, Orren the Glass Oracle, Nymm the Thornspeaker, Irix the Moth Saint, Brann the Iron Kiln and Selka the Red Apothecary. Each has a 13-card starting deck, unique playstyle and signature passive.
+- 39 original illustrated cards, six enemy types, multi-enemy encounters, elite squads and the Sunless Regent.
+- Sixteen stages with three opening chambers, irregular branching and converging routes, and the Regent at the top. Each numeric or text seed reproduces map topology, events, quests, encounters and rewards for the same decisions. Leave the seed empty for a new randomized run or use the reroll button.
+- Eight room types: Chamber, Event, Elite, Sanctum, Bazaar, Relic Vault, Eclipse Loom and Regent. The Loom appears exactly once on each newly generated map, revealing four mutually exclusive fate-changing options. Eighteen branching events with costs, outcomes and seeded risks.
+- Start alone. Two randomized companion contracts chosen from 12 objectives; earn up to two of four original companions by completing them. Track progress on the map or in Contracts. Acquired allies act automatically and accept support cards.
+- Sanctums offer Rest, Temper, Attune or Purge. Nine original relics, including the exclusive Eclipse Sigil. More demanding encounters, stronger elites, and enemy attacks that intensify with prolonged combat.
+- Cinematic shared battlefield with animated independently moving sprites, card trails/impact effects and action sounds. Original generated sound effects are bundled locally. Toggle sound using the musical-note button. No online requests or soundtrack required.
 - Local save/resume. Starting a new expedition replaces the previous save only after confirmation.
 
 ## Controls
 
-Choose a champion and two companions, then begin an expedition. Select a connected chamber. Drag an affordable attack card onto an opponent or a support card onto your hero or an ally. Legal targets glow; invalid drops return the card for free. Click a card or press 1–0 to quick-cast (attack the selected enemy or support yourself). End Turn activates companions, resolves enemies, then draws a fresh five-card hand. The deck and journal are available in the top navigation.
+Select a champion. Optionally enter a world seed. Choose a glowing chamber and ascend the connected route. **Drag** a card onto a legal target; attacks go to foes, pure support cards go to the hero or living companions, utility cards go to the hero. All-enemy attacks still require dropping onto an enemy. Invalid drops, clicks and number keys never cast a card or spend Aether. End Turn activates companions and enemies, then draws a fresh five-card hand. The deck, contracts and journal are available in the top navigation.
 
 ## Development
 
 ```sh
 node --test tests/engine.test.cjs
-node --check app.js
-node --check game.js
+node --check app.js && node --check game.js
 python -m unittest discover -s tests -p 'test_*.py'
 ```
 
-The browser smoke test uses Playwright; install it and Chromium if you want to run the test locally.
+Browser smoke test:
 
 ```sh
 npm install --no-save playwright
@@ -44,8 +43,8 @@ npx playwright install chromium
 node tests/browser.cjs
 ```
 
-`game.js` contains the independent deterministic game engine; `app.js` handles UI and local storage. All artwork is embedded as compact WebP assets in `art.js`, `cards-art.js`, and `sprites.js`. The assets and game content were created specifically for this project.
+`game.js` contains the independent deterministic game engine; `app.js` handles UI and local storage. All artwork is embedded as compact WebP assets in `art.js`, `cards-art.js`, `sprites.js` and `world-art.js`. Generated audio cues are bundled in `sound-bank.js`; `sound.js` manages locally played, muteable effects. The assets and game content were created specifically for this project.
 
 ## Scope
 
-This is an original deckbuilding game in the roguelike genre. It is an sixteen-chamber expedition with original rules and visual identity, not a reconstruction of another game's characters, assets, levels, cards, or interface. Balance, multi-act campaigns, more enemies/cards, further character classes and full sprite animation are future work. There is no music or sound in this build.
+This is an original deckbuilding game in the roguelike genre, with its own rules, story, characters, cards, maps and interface. The first act is now a seeded, sixteen-stage expedition. More acts, extensive playtesting and balance passes, additional enemies and dedicated frame-by-frame skeletal animation remain future work.
