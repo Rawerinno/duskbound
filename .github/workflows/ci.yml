@@ -1,0 +1,52 @@
+name: Test and package Duskbound
+on:
+  push:
+    branches: [main]
+  pull_request:
+permissions:
+  contents: read
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: node --test tests/engine.test.cjs
+      - run: node --check app.js && node --check game.js
+      - run: npm install --no-save --package-lock=false playwright@1.51.1
+      - run: npx playwright install --with-deps chromium
+      - run: node tests/browser.cjs
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: gameplay-screenshots
+          path: test-artifacts/
+  release:
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    needs: test
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+      - name: Package offline game
+        run: |
+          zip -9 Duskbound-v0.1.0.zip index.html style.css art.js game.js app.js README.md
+          sha256sum Duskbound-v0.1.0.zip > SHA256SUMS.txt
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Duskbound-offline
+          path: |
+            Duskbound-v0.1.0.zip
+            SHA256SUMS.txt
+      - name: Publish first playable release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          if ! gh release view v0.1.0 >/dev/null 2>&1; then
+            gh release create v0.1.0 Duskbound-v0.1.0.zip SHA256SUMS.txt --target "$GITHUB_SHA" --title "Duskbound v0.1.0 — First playable" --notes "Six champions, 31 original cards, six enemies, an eight-chamber roguelike expedition, animated dark-fantasy visuals and local save/resume. Extract the ZIP and open index.html."
+          else
+            echo "Release already exists; new builds are available as workflow artifacts."
+          fi
