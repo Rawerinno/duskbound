@@ -467,3 +467,125 @@ body[data-phase=battle] .backdrop{background-image:linear-gradient(0deg,#070e16d
  .regent-heading{gap:3px}.regent-heading h1{font-size:23px}.regent-heading p{font-size:10px}.regent-reward h2{font-size:16px;min-height:0}.regent-reward p{font-size:10px;min-height:0}.regent-reward{padding:7px;gap:4px}.claim-blessing{min-height:25px;font-size:10px}#app.regent-screen{gap:5px;padding:4px 8px}.relic-rail,.relic-rail-items,.battle-top .relic-rail{height:24px}.rail-relic{height:22px;width:24px;flex-basis:24px}.rail-relic-art{width:21px;height:21px}
  .quest-objectives{gap:2px}.quest-objective small{font-size:9px}
 }
+
+/* 0.6.0 — Alchemy & Arena. One uninterrupted stage, etched cards and a hand of spells. */
+body[data-phase=battle] .backdrop{
+ background-image:linear-gradient(180deg,#07141c8a 0%,#0a1a1b29 28%,#0c191d29 60%,#071016c9 100%),var(--room-scene,var(--scene));
+ background-position:center 55%;filter:saturate(.83) contrast(1.04)
+}
+body[data-phase=battle] .topbar{background:linear-gradient(90deg,#172c34f2,#13232bd9);border-bottom:1px solid #c1a87668}
+#app.battle-screen{grid-template-rows:auto minmax(0,1fr) minmax(130px,32%) auto;gap:3px;padding:5px clamp(12px,2.4vw,36px) 7px;isolation:isolate}
+.battle-top{margin:0;gap:4px;position:relative;z-index:6}
+.battle-topline{min-height:23px}
+.battle-loadout{display:flex;align-items:center;gap:14px;min-width:0;justify-content:flex-start}
+.battle-top .relic-rail{min-width:0;max-width:100%;height:38px;flex:0 1 auto;padding:0;background:transparent}
+.battle-top .relic-rail-items{height:36px}
+.battle-top .rail-relic{width:36px;height:34px;flex-basis:36px;background:#0b1821ba}
+.battle-top .rail-relic-art{width:31px;height:31px}
+.potion-belt{display:flex;align-items:center;gap:5px;flex:none;padding:3px 6px;border:1px solid #bca77e63;background:linear-gradient(120deg,#0d1822ed,#22383ddc);border-radius:8px;box-shadow:inset 0 1px 5px #000b}
+.belt-label{font-size:9px;font-weight:700;letter-spacing:.13em;color:#d9c190;padding:0 3px}
+.potion-slot{position:relative;display:grid;place-items:center;min-width:0;flex:none;width:36px;height:36px;padding:1px;border-radius:6px;border:1px solid #aeb8b348;background:#071219cf;box-shadow:inset 0 1px 6px #000a}
+.potion-slot.filled{border-color:color-mix(in srgb,var(--potion-color) 85%,#635344);background:radial-gradient(ellipse,color-mix(in srgb,var(--potion-color) 20%,#112029),#0b171d);box-shadow:inset 0 0 9px color-mix(in srgb,var(--potion-color) 26%,transparent)}
+.potion-slot.filled:hover{filter:brightness(.85);box-shadow:0 0 12px var(--potion-color);transform:translateY(-2px)}
+.potion-slot.empty:disabled{opacity:.62;cursor:default}
+.empty-potion{font-size:24px;color:#7a8a8c;filter:grayscale(1);opacity:.55}
+.potion-art{display:block;width:100%;height:100%;min-height:0;min-width:0;object-fit:contain;filter:drop-shadow(0 2px 3px #0009);user-select:none;pointer-events:none}
+.potion-fallback{font-size:26px}
+.map-footer .potion-belt{height:34px;padding:1px 5px}.map-footer .potion-slot{width:29px;height:28px}.map-footer .empty-potion{font-size:20px}
+.potion-dialog{display:grid;gap:14px;padding:3px;max-width:520px;justify-items:stretch}
+.potion-dialog-head{display:grid;grid-template-columns:104px minmax(0,1fr);align-items:center;gap:18px;color:#f4ead8;font-size:17px}
+.potion-dialog .potion-large{height:104px;width:104px}
+.potion-targets{display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:7px}
+.potion-target{min-height:42px}
+.potion-confirm{display:grid;gap:9px;justify-items:stretch;color:#f5e4ce}
+.discard-potion{justify-self:end;font-size:12px;color:#e3c2a8}
+.potion-spoil{display:flex;align-items:center;justify-content:center;gap:10px;padding:5px 12px;min-height:42px;max-width:100%;border:1px solid color-mix(in srgb,var(--potion-color,#8f9fa1) 60%,transparent);border-radius:8px;background:linear-gradient(90deg,#142228ec,#24383bdc);color:#e9dfc7;font-size:12px;text-align:left;flex-shrink:0}
+.potion-spoil .spoil-art{width:44px;height:44px;flex:0 0 44px}.potion-spoil-empty{font-size:22px;color:#90a2a3}
+.spoil-text{min-width:0;display:grid;gap:3px}.spoil-text strong{font:700 16px Georgia,serif;color:var(--potion-color)}.spoil-text small{font-size:11px;line-height:1.15;color:#f2eadc}
+.potion-swaps{display:flex;gap:4px;flex:none}.potion-swap{width:38px;height:38px;padding:2px;border-radius:6px;border:1px solid #9fa4a276;background:#08151d}
+.potion-swap:hover{filter:brightness(.85);border-color:#f8cf78}.regent-bottom{display:grid;gap:6px;justify-items:center;min-width:0}.regent-bottom .potion-spoil{min-height:34px;padding:3px 8px}.regent-bottom .spoil-art{width:34px;height:34px;flex-basis:34px}
+.battle-screen .arena{grid-template-columns:minmax(0,.98fr) minmax(20px,.1fr) minmax(0,1.1fr);padding:0 1.5% 2px;align-items:end;gap:0;z-index:1}
+.battle-screen .party-group,.battle-screen .foe-group{align-items:end;align-self:stretch}
+.battle-screen .party-group:has(.ally) .player{order:10}
+.battle-screen .party-group:not(:has(.ally)) .player{max-width:330px;justify-self:center}
+.battle-screen .combatant.player{height:86%;grid-template-rows:minmax(0,1fr) auto auto auto;gap:1px}
+.battle-screen .combatant.ally{height:71%;grid-template-rows:auto minmax(0,1fr) auto auto auto;gap:1px;align-self:end}
+.battle-screen .party-group:has(.ally:nth-child(2)) .player{height:87%}
+.battle-screen .combatant.enemy{height:72%;grid-template-rows:auto minmax(0,1fr) auto auto auto;gap:3px;align-self:end;max-width:370px}
+.battle-screen .combatant.elite-foe{height:91%;max-width:450px}
+.battle-screen .combatant.regent-foe{height:100%;max-width:550px;min-width:0}
+.battle-screen .combatant h2{color:#ebd5ac;text-shadow:0 2px 6px #000,0 1px 3px #000;font-size:clamp(12px,1.25vw,19px);font-weight:550}
+.battle-screen .combatant.regent-foe h2{font-size:clamp(14px,1.65vw,25px)!important}
+.battle-screen .combatant.ally h2{color:#cbddcc;font-size:clamp(11px,1vw,15px)}
+.battle-screen .combatant .intent{background:transparent!important;box-shadow:none;border:0;text-shadow:0 2px 4px #000,0 0 8px #000;gap:5px;padding:2px 4px!important;min-width:0;max-width:100%;justify-content:center;min-height:30px}
+.battle-screen .intent .intent-symbol{width:34px;height:34px;font-size:27px;border:0;box-shadow:none;background:transparent;filter:drop-shadow(0 2px 3px #000);color:var(--intent-color,#ffc39c)}
+.battle-screen .intent .intent-value{font:750 clamp(16px,1.8vw,25px)/1 Arial,sans-serif;color:var(--intent-color,#ffc39c)}
+.battle-screen .intent .intent-label{font-size:9px;letter-spacing:.06em}
+.battle-screen .intent .intent-target{font-size:9px;color:#f8ebd9}.battle-screen .intent .intent-extra{font-size:8px}
+.battle-screen .enraged-foe .intent-symbol{filter:drop-shadow(0 0 7px #fb503f)}
+.battle-screen .enemy .target-caption{position:absolute;bottom:2px;left:50%;transform:translateX(-50%);font-size:13px;opacity:.65;color:#f2d89e;text-shadow:0 0 7px #c99353}
+.battle-screen .hp-readout{width:min(90%,205px);gap:1px;align-self:center}
+.battle-screen .hp-readout .health{height:9px;box-shadow:0 0 0 1px #907b68ab,0 2px 5px #000c;background:#211b1f}
+.battle-screen .hp-readout:not(.shielded) .enemy-health::-webkit-progress-value{background:linear-gradient(0deg,#a13d42,#f38b7b)}
+.battle-screen .vital-line>strong{font-size:12px;font-weight:750;text-shadow:0 2px 4px #000}
+.battle-screen .statuses{min-height:21px;margin-bottom:3px}
+.battle-screen .status{background:color-mix(in srgb,var(--effect-bg,#16252b) 80%,transparent);box-shadow:0 1px 5px #0009}
+.battle-screen .battle-shelf{grid-template-columns:clamp(74px,8vw,122px) minmax(0,1fr) clamp(103px,10vw,144px);background:linear-gradient(0deg,#09151bc9,transparent 65%);z-index:3;isolation:auto;overflow:visible}
+.battle-screen .combat-tools{gap:9px;align-content:center;justify-items:center}
+.battle-screen .aether-orb{width:clamp(54px,8vh,78px);height:clamp(54px,8vh,78px);font:700 clamp(19px,3.8vh,30px) Georgia,serif;border:2px solid #8cc9da;background:radial-gradient(circle at 30% 18%,#62d1e4,#215b74 52%,#091e32 90%);border-radius:17px;transform:rotate(-4deg);box-shadow:inset 0 0 0 4px #102f4299,0 4px 15px #000a,0 0 13px #67d1e270}
+.battle-screen .pile-counts{width:100%;max-width:92px;gap:4px}.battle-screen .pile{padding:5px;color:#efdfbb;background:#13242bdc;border:1px solid #a7b3b04d}
+.battle-screen .battle-actions .end-turn{border:2px solid #d5bd85;border-radius:9px;font:700 clamp(13px,1.4vw,19px) Georgia,serif;letter-spacing:.02em;min-height:46px;color:#fff0ca;background:linear-gradient(130deg,#203f4a,#14262f);box-shadow:inset 0 0 0 3px #0f1b22,0 5px 13px #000a;text-shadow:0 2px 3px #000}
+.battle-screen .battle-actions .end-turn:hover{filter:brightness(.82);border-color:#ffe5a7}
+.battle-screen .hand{position:relative;display:flex;align-items:end;justify-content:center;gap:0;height:100%;padding:0 12px 5px;min-width:0;--card-overlap:clamp(4px,1.1vw,15px);overflow:visible}
+.battle-screen .hand-slot{display:block;position:relative;flex:1 1 0;max-width:178px;min-width:0;height:100%;margin-left:calc(-1 * var(--card-overlap));z-index:1;pointer-events:none}
+.battle-screen .hand-slot:first-child{margin-left:0}
+.battle-screen .hand .card{position:relative;display:grid;grid-template-rows:auto auto minmax(16px,1fr) auto auto;width:100%;max-width:none;height:95%;min-height:0;gap:3px;margin:0;padding:5px 7px;transform:translateY(var(--fan-y,0px)) rotate(var(--fan-r,0deg));transform-origin:50% 88%;pointer-events:auto;background:linear-gradient(160deg,#374b50,#192a33 65%);border:2px solid #c2b08c;border-radius:13px 13px 9px 9px;box-shadow:inset 0 0 0 2px #0c202a,0 6px 15px #000c;animation:none;transition:transform .19s cubic-bezier(.2,.8,.2,1),filter .17s,box-shadow .19s}
+.battle-screen .hand .card.strike{background:linear-gradient(150deg,#63423f,#302a32 60%)}
+.battle-screen .hand .card.guard{background:linear-gradient(150deg,#3b5a56,#172e35 60%)}
+.battle-screen .hand .card.spell{background:linear-gradient(150deg,#544872,#252a3d 60%)}
+.battle-screen .hand .card.rare{border-color:#efcf89;box-shadow:inset 0 0 0 2px #4e3b2a,0 6px 15px #000c}
+.battle-screen .hand-card .card-top{min-height:19px}
+.battle-screen .hand-card .cost{border-radius:7px;transform:rotate(-5deg);background:linear-gradient(145deg,#93b4b6,#294e5f 42%,#112734);border:1px solid #d2e7d6;box-shadow:0 2px 5px #0009;font-size:15px}
+.battle-screen .hand-card h3{margin:0;padding:2px 2px 4px;font:700 clamp(10px,1.18vw,16px)/1.08 Georgia,serif;color:#f4dfb9;border-bottom:1px solid #cbb48d66;text-shadow:0 2px 3px #000}
+.battle-screen .hand-card .card-art{border-radius:3px 3px 10px 10px;border:1px solid #cbb89192;box-shadow:0 2px 5px #0008}
+.battle-screen .hand-card .card-effects{padding:2px 0}
+.battle-screen .hand-card .effect{border-radius:6px;padding:3px 4px}
+.battle-screen .hand-card .card-type{font-size:9px;color:#f5dfb5;border-top:1px solid #c1b58b55}
+.battle-screen .hand-slot:hover,.battle-screen .hand-slot:focus-within{z-index:9}
+.battle-screen .hand-slot .card:hover:not(:disabled),.battle-screen .hand-slot .card:focus-visible:not(:disabled){transform:translateY(-42px) rotate(0) scale(1.16);filter:brightness(.98);box-shadow:0 0 0 2px #9adcce,0 0 24px #8bd9bb77,0 13px 26px #000d;outline:none}
+.battle-screen .hand-card:disabled{filter:saturate(.45);opacity:.58}
+.battle-screen .hand-card.drag-source{opacity:.25!important}
+.battle-screen .hand[style*="--hand-count: 8"],.battle-screen .hand[style*="--hand-count: 9"],.battle-screen .hand[style*="--hand-count: 10"]{--card-overlap:clamp(2px,.7vw,10px)}
+.drag-tether{position:fixed;inset:0;width:100vw;height:100vh;pointer-events:none;z-index:999}
+.drag-ghost.hand-card{grid-template-rows:auto auto minmax(16px,1fr) auto auto}
+.battle-screen .battle-info{opacity:.82}
+@media(min-width:721px) and (max-height:680px){
+ #app.battle-screen{grid-template-rows:auto minmax(0,1fr) minmax(116px,32%) auto}
+ .battle-screen .hand-slot .card:hover:not(:disabled){transform:translateY(-24px) rotate(0) scale(1.1)}
+ .battle-screen .hand-card .effect-label{font-size:7px}
+}
+@media(max-width:720px) and (orientation:portrait){
+ #app.battle-screen{grid-template-rows:auto minmax(0,1fr) minmax(145px,36%) auto;padding:4px 6px;gap:2px}
+ .battle-loadout{gap:5px}.belt-label{display:none}.potion-belt{gap:3px;padding:2px 3px}.potion-slot{width:29px;height:28px}.empty-potion{font-size:19px}
+ .battle-top .relic-rail,.battle-top .relic-rail-items{height:27px}.battle-top .rail-relic{width:27px;height:25px;flex-basis:27px}.battle-top .rail-relic-art{height:24px;width:24px}
+ .battle-screen .arena{grid-template-columns:1fr;grid-template-rows:minmax(0,1fr) minmax(0,1fr);padding:0;gap:3px}
+ .battle-screen .party-group{width:100%;grid-row:2}.battle-screen .foe-group{width:100%;grid-row:1}
+ .battle-screen .combatant.player,.battle-screen .party-group:has(.ally:nth-child(2)) .player,.battle-screen .combatant.ally,.battle-screen .combatant.enemy,.battle-screen .combatant.regent-foe{height:100%}
+ .battle-screen .combatant.player{order:0}
+ .battle-screen .combatant h2{font-size:11px}.battle-screen .combatant.regent-foe h2{font-size:13px!important}
+ .battle-screen .combatant .intent{min-height:22px;gap:3px}.battle-screen .intent .intent-symbol{height:23px;width:23px;font-size:19px}.battle-screen .intent .intent-value{font-size:16px}.battle-screen .intent .intent-target,.battle-screen .intent .intent-label{font-size:8px}
+ .battle-screen .hp-readout .health{height:6px}.battle-screen .vital-line strong{font-size:10px}.battle-screen .statuses{min-height:14px;margin-bottom:1px}
+ .battle-screen .battle-shelf{grid-template-columns:1fr 1fr;grid-template-rows:auto minmax(0,1fr);gap:3px}
+ .battle-screen .combat-tools{gap:5px}.battle-screen .aether-orb{width:43px;height:43px;font-size:18px;border-radius:10px}.battle-screen .pile-counts{width:auto}.battle-screen .pile{padding:4px;font-size:8px}
+ .battle-screen .battle-actions .end-turn{min-height:35px;font-size:12px;padding:5px 8px;border-radius:6px}
+ .battle-screen .hand{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));grid-template-rows:repeat(2,minmax(0,1fr));gap:3px;padding:0;align-items:stretch}
+ .battle-screen .hand-slot{max-width:none;margin:0;height:100%;width:100%}
+ .battle-screen .hand .card{height:100%;padding:3px;gap:1px;transform:none;border-radius:7px;border-width:1px}
+ .battle-screen .hand-card h3{font-size:10px;padding:1px 0;line-height:1.02}.battle-screen .hand-card .cost{font-size:10px}.battle-screen .hand-card .card-type{font-size:6px}.battle-screen .hand-card .effect{padding:1px 2px}
+ .battle-screen .hand-slot .card:hover:not(:disabled),.battle-screen .hand-slot .card:focus-visible:not(:disabled){transform:translateY(-5px) scale(1.02)}
+ .map-footer .potion-belt{height:27px;padding:1px 3px}.map-footer .potion-slot{width:24px;height:23px}.map-footer .empty-potion{font-size:17px}.map-footer .relic-rail{max-width:100%;flex:1;min-width:0}
+ .potion-spoil{gap:5px;padding:4px 6px;max-width:100%;min-height:32px}.potion-spoil .spoil-art{width:31px;height:31px;flex-basis:31px}.spoil-text strong{font-size:12px}.spoil-text small{font-size:9px}
+ .potion-swaps{gap:2px}.potion-swap{width:26px;height:26px}
+ .potion-dialog-head{grid-template-columns:75px minmax(0,1fr);font-size:14px;gap:8px}.potion-dialog .potion-large{width:75px;height:75px}.potion-targets{grid-template-columns:1fr}
+}
+@media(prefers-reduced-motion:reduce){.battle-screen .hand .card,.potion-slot{transition:none}}

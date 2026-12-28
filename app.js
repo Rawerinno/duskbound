@@ -33,6 +33,56 @@ function relicRail(){
  for(const id of run.relics){const r=D.RELICS.find(x=>x.id===id);if(!r)continue;const n=button("","rail-relic"+(r.regent?" legendary":""),showRelics);n.dataset.tip=r.name+" — "+r.text;n.setAttribute("aria-label",n.dataset.tip);n.dataset.relic=id;n.append(relicArt(id,"rail-relic-art"));list.append(n);}
  rail.append(open,list);return rail;
 }
+function potionArt(id,cls=""){
+ const img=el("img","potion-art "+cls);const uri=window.DUSK_POTION_ART?.[id];
+ if(uri){img.src=uri;img.alt="";img.draggable=false;return img;}
+ const symbol=el("span","potion-fallback "+cls,"⚗");symbol.style.color=D.POTIONS[id]?.color||"#d6b989";return symbol;
+}
+function potionBelt(){
+ const belt=el("div","potion-belt");belt.setAttribute("aria-label","Potion belt");belt.append(el("span","belt-label","ALCHEMY"));
+ for(let i=0;i<D.POTION_SLOTS;i++){
+  const id=run.potions[i],p=D.POTIONS[id],slot=button("","potion-slot"+(p?" filled":" empty"),()=>openPotion(i));
+  slot.dataset.slot=i;slot.disabled=!p;slot.dataset.tip=p?p.name+" — "+p.text:"Empty potion slot";slot.setAttribute("aria-label",p?p.name+" · potion slot "+(i+1):"Empty potion slot "+(i+1));
+  if(p){slot.style.setProperty("--potion-color",p.color);slot.append(potionArt(id));}else slot.append(el("span","empty-potion","⚗"));
+  belt.append(slot);
+ }
+ return belt;
+}
+function openPotion(slot){
+ if(animating||!run)return;
+ const id=run.potions[slot],p=D.POTIONS[id];if(!p)return;
+ const content=el("div","potion-dialog"),head=el("div","potion-dialog-head");
+ head.append(potionArt(id,"potion-large"),el("p","",p.text));content.append(head);
+ if(run.phase==="battle"){
+  const choices=el("div","potion-targets");
+  for(const uid of D.potionTargets(run,slot)){
+   const title=uid==="all"?"Throw at all foes":uid==="hero"?"Use on "+D.hero(run).name:"Use on "+D.displayName(run,uid);
+   const target=button(title,"primary potion-target",()=>{if(animating)return;$("modal").close();activatePotion(slot,uid)});
+   choices.append(target);
+  }content.append(choices);
+ }else content.append(el("p","muted","Potions can be used during combat."));
+ const discard=button("Discard potion","ghost discard-potion",()=>{
+  const confirm=el("div","potion-confirm");confirm.append(el("p","","Discard "+p.name+" permanently?"),button("Discard","primary",()=>{if(D.discardPotion(run,slot)){$("modal").close();update();}}),button("Keep potion","ghost",()=>openPotion(slot)));openModal("Discard potion?",confirm);
+ });content.append(discard);openModal(p.name,content);
+}
+async function activatePotion(slot,uid){
+ if(animating||!D.usePotion(run,slot,uid))return;
+ animating=true;clearDrag();save();S.play("card");document.body.classList.add("resolving");await resolveFx(run.battle.fx||[],150);document.body.classList.remove("resolving");finishAction();
+}
+function potionSpoil(){
+ const drop=run.reward?.potion,box=el("div","potion-spoil");
+ if(!drop){const chance=Math.round(D.potionChance(run)*100);box.append(el("span","potion-spoil-empty","⚗"),el("span","","No potion found · "+chance+"% drop chance"));return box;}
+ const p=D.POTIONS[drop.id];
+ box.style.setProperty("--potion-color",p.color);box.append(potionArt(drop.id,"spoil-art"));
+ const text=el("div","spoil-text");text.append(el("strong","",p.name),el("small","",drop.claimed?"Added to your belt · "+p.text:"Belt full — replace a potion or leave it behind."));box.append(text);
+ if(!drop.claimed){
+  const swaps=el("div","potion-swaps");for(let i=0;i<D.POTION_SLOTS;i++){
+   const old=run.potions[i],btn=button("","potion-swap",()=>{if(D.claimPotion(run,i)){S.play("reward");update();}});
+   btn.dataset.tip=old?"Replace "+D.POTIONS[old].name:"Store in empty slot";btn.setAttribute("aria-label",btn.dataset.tip);btn.append(old?potionArt(old):el("span","","＋"));swaps.append(btn);
+  }box.append(swaps);
+ }
+ return box;
+}
 function update(){
  const boons=run?.boons?.splice(0)||[],previous=run?.eventResult;
  if(previous&&!previous.items?.length)run.eventResult=null;save();render();
@@ -61,7 +111,7 @@ function openModal(title,content){$("modal-title").textContent=title;$("modal-bo
 $("close").onclick=()=>$("modal").close();
 $("settings").onclick=()=>{
  const body=el("div","help");
- for(const [title,desc] of [["Answer the contracts","Complete both objectives of either difficult randomized contract. Companions join at the next battle, keep their health between encounters, and cannot return if they fall."],["Explore the citadel","Ascend five distinct maps. Defeat each Regent, claim a legendary reward, and proceed to the next act."],["Drag to cast","Drag a card onto a glowing target. Attacks target enemies; healing and buffs target your party. Cards never cast on click or keyboard input."],["Survive","Guard absorbs ordinary damage until your next turn. Venom and Scorch tick at the enemy turn; Frailty reduces attack damage. Focus boosts spells, Might boosts strikes."],["Keyboard","Space ends the turn when no button is focused. Escape closes dialogs."]]){const box=el("section");box.append(el("h3","",title),el("p","",desc));body.append(box);}
+ for(const [title,desc] of [["Answer the contracts","Complete both objectives of either difficult randomized contract. Companions join at the next battle, keep their health between encounters, and cannot return if they fall."],["Explore the citadel","Ascend five distinct maps. Defeat each Regent, claim a legendary reward, and proceed to the next act."],["Drag to cast","Drag a card onto a glowing target. Attacks target enemies; healing and buffs target your party. Cards never cast on click or keyboard input."],["Alchemy","Three potion slots. Find potions after 35% of normal fights, 65% of elite fights, and every non-final Regent. Click a potion to use or discard it; potions cost no Aether."],["Survive","Guard absorbs ordinary damage until your next turn. Venom and Scorch tick at the enemy turn; Frailty reduces attack damage. Focus boosts spells, Might boosts strikes."],["Keyboard","Space ends the turn when no button is focused. Escape closes dialogs."]]){const box=el("section");box.append(el("h3","",title),el("p","",desc));body.append(box);}
  const audio=el("section","audio-settings"),volume=el("input");volume.type="range";volume.min="0";volume.max="100";volume.value=Math.round((S.getVolume?.()??.25)*100);volume.setAttribute("aria-label","Sound volume");const label=el("label","","Sound volume");label.append(volume);volume.addEventListener("input",()=>S.volume?.(Number(volume.value)/100));audio.append(label);body.append(audio);openModal("Field guide",body);
 };
 $("home").onclick=e=>{e.preventDefault();if(animating)return;view="select";render()};
@@ -128,7 +178,7 @@ function renderMap(){
  }
  const enter=el("div","ascent-gate","↑");enter.title="Ascend";map.append(enter);layout.append(frame,questPanel());app.append(layout);
  const bar=el("div","map-footer");const roster=el("div","map-roster");for(const a of run.allies){const def=D.ALLIES.find(x=>x.id===a.id);const n=el("span","map-ally");n.append(sprite(def.art,"mini-sprite"),el("span","",a.hp+"/"+a.maxHp));n.title=def.name;roster.append(n)}
- bar.append(roster,relicRail());app.append(bar);
+ bar.append(roster,potionBelt(),relicRail());app.append(bar);
  const drawRoutes=()=>{if(!lines.isConnected)return;const rect=map.getBoundingClientRect(),dpr=Math.max(1,window.devicePixelRatio||1);lines.width=Math.round(rect.width*dpr);lines.height=Math.round(rect.height*dpr);const ctx=lines.getContext("2d");ctx.scale(dpr,dpr);const anchor=node=>{const a=map.querySelector('[data-node="'+node.id+'"]').getBoundingClientRect();return [a.left-rect.left+a.width/2,a.top-rect.top+a.height/2]};
    for(const a of nodes)for(const id of a.next||[]){const b=lookup.get(id);if(!b)continue;const [x,y]=anchor(a),[u,v]=anchor(b),walked=run.path.includes(a.id)&&run.path.includes(b.id),active=run.path.includes(a.id)&&available.has(b.id);
     ctx.beginPath();ctx.moveTo(x,y);const middle=(y+v)/2;ctx.bezierCurveTo(x,middle,u,middle,u,v);ctx.lineCap="round";ctx.lineJoin="round";
@@ -174,7 +224,7 @@ function renderCard(c,onClick,preview=false){
  if(preview)n.append(el("p","card-text",data.text));const kind=D.targetKind(c);const target=el("span","card-type target-"+kind);target.append(el("span","target-symbol",kind==="enemy"?"◎":kind==="party"?"✚":"◇"),el("span","",kind==="enemy"?(data.effects.all?"ALL FOES":"ENEMY"):kind==="party"?"PARTY":"SELF"));n.append(target);return n;
 }
 function clearDrag(){
- if(!drag)return;drag.ghost?.remove();drag.card?.classList.remove("drag-source");document.querySelectorAll(".drop-valid,.drop-hot").forEach(n=>n.classList.remove("drop-valid","drop-hot"));document.body.classList.remove("card-dragging");drag=null;
+ if(!drag)return;drag.ghost?.remove();drag.tether?.remove();drag.card?.classList.remove("drag-source");document.querySelectorAll(".drop-valid,.drop-hot").forEach(n=>n.classList.remove("drop-valid","drop-hot"));document.body.classList.remove("card-dragging");drag=null;
 }
 function initiateDrag(e,card,c){
  if(e.button!==0||!e.isPrimary||card.disabled||animating||run?.phase!=="battle")return;
@@ -186,12 +236,19 @@ function moveDrag(e){
  if(!drag.moved && Math.hypot(e.clientX-drag.x,e.clientY-drag.y)<6)return;
  e.preventDefault();
  if(!drag.moved){
-  drag.moved=true;S.play("card");const ghost=drag.card.cloneNode(true),r=drag.card.getBoundingClientRect();ghost.disabled=false;ghost.classList.add("drag-ghost");ghost.style.width=r.width+"px";ghost.style.height=r.height+"px";document.body.append(ghost);drag.ghost=ghost;drag.card.classList.add("drag-source");document.body.classList.add("card-dragging");
+  drag.moved=true;S.play("card");const ghost=drag.card.cloneNode(true),r=drag.card.getBoundingClientRect();ghost.disabled=false;ghost.classList.add("drag-ghost");ghost.style.width=r.width+"px";ghost.style.height=r.height+"px";document.body.append(ghost);drag.ghost=ghost;
+  const tether=el("canvas","drag-tether");tether.width=innerWidth*devicePixelRatio;tether.height=innerHeight*devicePixelRatio;document.body.append(tether);drag.tether=tether;
+  drag.card.classList.add("drag-source");document.body.classList.add("card-dragging");
   for(const n of document.querySelectorAll("[data-drop-target]"))if(drag.valid.has(n.dataset.dropTarget))n.classList.add("drop-valid");
  }
  drag.ghost.style.left=e.clientX+"px";drag.ghost.style.top=e.clientY+"px";
  document.querySelectorAll(".drop-hot").forEach(n=>n.classList.remove("drop-hot"));
  const hit=document.elementFromPoint(e.clientX,e.clientY)?.closest("[data-drop-target]");if(hit&&drag.valid.has(hit.dataset.dropTarget))hit.classList.add("drop-hot");
+ if(drag.tether){const ctx=drag.tether.getContext("2d"),dpr=devicePixelRatio,valid=hit&&drag.valid.has(hit.dataset.dropTarget);
+  ctx.setTransform(dpr,0,0,dpr,0,0);ctx.clearRect(0,0,innerWidth,innerHeight);
+  const x=drag.x,y=drag.y,ex=e.clientX,ey=e.clientY,midY=Math.min(y,ey)-Math.min(120,Math.abs(y-ey)*.35+40);
+  ctx.beginPath();ctx.moveTo(x,y);ctx.quadraticCurveTo((x+ex)/2,midY,ex,ey);ctx.strokeStyle=valid?"#a8e8c3":"#ebc781";ctx.lineWidth=3;ctx.shadowColor=ctx.strokeStyle;ctx.shadowBlur=10;ctx.setLineDash([9,7]);ctx.stroke();
+ }
 }
 function finishDrag(e,cancel=false){
  if(!drag||drag.ptr!==e.pointerId)return;
@@ -237,7 +294,7 @@ function healthReadout(hp,max,guard,kind=""){
 function intentionBadge(kind,amount,target,extra=""){
  const meta={guard:["⛨","Guard"],hex:["✧","Hex"],heal:["♥","Heal"],spell:["✦","Spell"],expose:["◈","Expose"],chill:["❄","Chill"],aegis:["⬡","Aegis"],thorn:["✹","Thorns"]}[kind]||["⚔","Attack"];
  const n=el("div","intent "+kind),symbol=el("span","intent-symbol",meta[0]),copy=el("span","intent-copy"),line=el("span","intent-line");line.append(el("strong","intent-value",String(amount)),el("span","intent-label",meta[1]));copy.append(line,el("span","intent-target",target));if(extra)copy.append(el("span","intent-extra",extra));n.append(symbol,copy);
- n.title=meta[1]+" "+amount+" · "+target+(extra?" · "+extra:"");n.setAttribute("aria-label",n.title);return n;
+ n.title=meta[1]+" "+amount+" · "+target+(extra?" · "+extra:"");n.dataset.tip=n.title;n.setAttribute("aria-label",n.title);return n;
 }
 function enemyIntent(e){
  const [kind,power]=D.intent(e),targetId=D.intentTarget(run,e),targetName=D.displayName(run,targetId),defender=targetId==="hero"?run.battle:run.allies.find(a=>a.uid===targetId),amount=kind==="attack"?D.attackPower(e,defender,power):power;
@@ -250,17 +307,17 @@ function companionIntent(a){
 }
 function renderBattle(){
  app.className="battle-screen";const b=run.battle,h=D.hero(run);
- const intro=el("div","battle-top");const cue=el("div","action-cue");cue.setAttribute("aria-live","polite");const top=el("div","battle-topline");top.append(el("div","eyebrow","ACT "+romans[run.act]+" · "+D.TYPES[run.room.type].name.toUpperCase()+" "+(run.floor+1)),cue,el("div","round","ROUND "+b.turn+" · YOUR MOVE"));intro.append(top,relicRail());app.append(intro);
- const arena=el("section","arena"),party=el("div","party-group");party.style.setProperty("--party-count",1+run.allies.length);arena.dataset.party=String(1+run.allies.length);
+ const intro=el("div","battle-top");const cue=el("div","action-cue");cue.setAttribute("aria-live","polite");const top=el("div","battle-topline");top.append(el("div","eyebrow","ACT "+romans[run.act]+" · "+D.TYPES[run.room.type].name.toUpperCase()+" "+(run.floor+1)),cue,el("div","round","ROUND "+b.turn+" · YOUR MOVE"));const loadout=el("div","battle-loadout");loadout.append(potionBelt(),relicRail());intro.append(top,loadout);app.append(intro);
+ const arena=el("section","arena"),party=el("div","party-group");party.style.setProperty("--party-count",1+run.allies.length);arena.dataset.party=String(1+run.allies.length);arena.dataset.foes=String(b.enemies.length);
  const player=el("div","combatant player");player.style.setProperty("--hero",h.color);player.dataset.dropTarget="hero";player.dataset.unit="hero";player.setAttribute("aria-label",h.name+" · party target");
- const plabel=el("div","fighter-label");plabel.append(el("h2","",h.name));player.append(plabel,sprite(h.art,"player-art"));
+ const plabel=el("div","fighter-label");plabel.append(el("h2","",h.name));player.append(sprite(h.art,"player-art"),plabel);
  player.append(healthReadout(run.hp,run.maxHp,b.block),unitStatuses({might:b.might,focus:b.focus,thorns:b.thorns,aegis:b.aegis,regen:b.regen,chill:b.chill,vulnerable:b.vulnerable,mark:b.mark}));party.append(player);
  for(const a of run.allies){
   const def=D.ALLIES.find(x=>x.id===a.id),f=el("div","combatant ally"+(a.hp===0?" down":""));f.style.setProperty("--hero",def.color);f.dataset.unit=a.uid;if(a.hp>0)f.dataset.dropTarget=a.uid;f.setAttribute("aria-label",def.name+" · "+a.hp+" HP");
   f.append(companionIntent(a),sprite(def.art,"ally-art"),el("h2","ally-name",def.name),healthReadout(a.hp,a.maxHp,a.block,"ally-health"),unitStatuses({might:a.might,focus:a.focus,thorns:a.thorns,aegis:a.aegis,regen:a.regen,chill:a.chill,vulnerable:a.vulnerable,mark:a.mark}));party.append(f);
  }
  arena.append(party);
- const center=el("div","arena-center");center.append(el("div","versus","✧"));arena.append(center);
+ const center=el("div","arena-center");arena.append(center);
  const foes=el("div","foe-group");
  for(const e of b.enemies){
   const dead=e.hp===0;const f=button("","combatant enemy"+(e.uid===b.target?" targeted":"")+(dead?" slain":""),()=>{if(!animating&&D.selectTarget(run,e.uid)){S.play("select");save();render()}});f.disabled=dead;f.dataset.unit=e.uid;if(e.rank==="elite")f.classList.add("elite-foe");if(e.rank==="boss"){f.classList.add("regent-foe");if(D.enraged(e))f.classList.add("enraged-foe");}if(!dead)f.dataset.dropTarget=e.uid;f.setAttribute("aria-pressed",String(e.uid===b.target));f.setAttribute("aria-label",e.name+" "+e.hp+" HP");
@@ -269,21 +326,22 @@ function renderBattle(){
   f.append(healthReadout(e.hp,e.maxHp,e.block,"enemy-health"),unitStatuses({poison:e.poison,burn:e.burn,weak:e.weak,vulnerable:e.vulnerable,mark:e.mark,chill:e.chill,thorns:e.thorns,aegis:e.aegis}));if(e.uid===b.target&&!dead)f.append(el("span","target-caption","◎"));foes.append(f);
  }
  arena.append(foes);app.append(arena);
- const shelf=el("section","battle-shelf"),tools=el("div","combat-tools"),aether=el("div","aether");aether.append(el("div","aether-orb",String(b.energy)),el("div","", "AETHER"));const counts=el("div","pile-counts");counts.append(button("▤ "+b.draw.length,"pile",()=>{openPile("Draw pile",b.draw)}),button("▱ "+b.discard.length,"pile",()=>{openPile("Discard pile",b.discard)}));tools.append(aether,counts);shelf.append(tools);
+ const shelf=el("section","battle-shelf"),tools=el("div","combat-tools"),aether=el("div","aether");aether.append(el("div","aether-orb",b.energy+"/"+D.energyCapacity(run)),el("div","", "AETHER"));const counts=el("div","pile-counts");counts.append(button("▤ "+b.draw.length,"pile",()=>{openPile("Draw pile",b.draw)}),button("▱ "+b.discard.length,"pile",()=>{openPile("Discard pile",b.discard)}));tools.append(aether,counts);shelf.append(tools);
  const hand=el("div","hand");hand.style.setProperty("--hand-count",Math.max(1,b.hand.length));
- b.hand.forEach((c,i)=>{const card=renderCard(c,()=>{});card.disabled=D.cardData(c).cost>b.energy||animating;card.dataset.cardUid=c.uid;card.dataset.targetKind=D.targetKind(c);card.addEventListener("pointerdown",e=>initiateDrag(e,card,c));card.addEventListener("pointermove",moveDrag);card.addEventListener("pointerup",e=>finishDrag(e));card.addEventListener("pointercancel",e=>finishDrag(e,true));hand.append(card)});
+ b.hand.forEach((c,i)=>{const card=renderCard(c,()=>{});card.classList.add("hand-card");const title=card.querySelector("h3");card.insertBefore(title,card.querySelector(".card-art"));card.disabled=D.cardData(c).cost>b.energy||animating;card.dataset.cardUid=c.uid;card.dataset.targetKind=D.targetKind(c);card.addEventListener("pointerdown",e=>initiateDrag(e,card,c));card.addEventListener("pointermove",moveDrag);card.addEventListener("pointerup",e=>finishDrag(e));card.addEventListener("pointercancel",e=>finishDrag(e,true));
+ const slot=el("div","hand-slot");const offset=(i-(b.hand.length-1)/2)*Math.min(1,5/b.hand.length);slot.style.setProperty("--fan-r",(offset*3.1)+"deg");slot.style.setProperty("--fan-y",(Math.abs(offset)*Math.abs(offset)*1.5)+"px");slot.append(card);hand.append(slot);});
  if(!b.hand.length)hand.append(el("div","empty-hand","End your turn"));shelf.append(hand);
  const actions=el("div","battle-actions");actions.append(button("END TURN  »","primary end-turn",()=>endTurn()));shelf.append(actions);app.append(shelf);
- const info=el("div","battle-info");info.append(el("span","","Drag & release onto a valid target"),el("span","",b.log[0]||""));app.append(info);
+ const info=el("div","battle-info");info.append(el("span","","Drag cards onto a valid target"),el("span","",b.log[0]||""));app.append(info);
 }
 function openPile(title,pile){pagedList(title,pile,pageSize(),c=>renderCard(c,null,true))}
-function renderReward(){app.className="room-screen";app.append(heading("ENCOUNTER CLEARED","Victory spoils","Choose one card to enrich your deck, or continue without one."));const r=run.reward,summary=el("div","reward-summary");summary.append(el("strong","","◈ +"+r.gold+" embers"),el("span","",r.relic?"Relic earned: "+D.RELICS.find(x=>x.id===r.relic).name:""));app.append(summary);const list=el("div","reward-grid");for(const id of r.cards)list.append(renderCard(id,()=>{D.reward(run,id);S.play("reward");update()}));app.append(list,button("Skip reward  →","ghost centered",()=>{D.reward(run);update()}));}
+function renderReward(){app.className="room-screen";app.append(heading("ENCOUNTER CLEARED","Victory spoils","Choose one card to enrich your deck, or continue without one."));const r=run.reward,summary=el("div","reward-summary");summary.append(el("strong","","◈ +"+r.gold+" embers"),el("span","",r.relic?"Relic earned: "+D.RELICS.find(x=>x.id===r.relic).name:""));app.append(summary,potionSpoil());const list=el("div","reward-grid");for(const id of r.cards)list.append(renderCard(id,()=>{D.reward(run,id);S.play("reward");update()}));app.append(list,button("Skip reward  →","ghost centered",()=>{D.reward(run);update()}));}
 function renderRegent(){
  app.className="room-screen regent-screen";const realm=D.actData(run),next=D.ACTS[run.act+1];
  const throne=el("div","regent-heading");throne.append(el("span","eyebrow","REGENT VANQUISHED · ACT "+romans[run.act]),el("h1","",realm.regent.name),actTrail(),el("p","","Choose one legendary inheritance. Each also restores 30% of hero maximum HP and 40% of surviving companion maximum HP."));app.append(throne);
  const grid=el("div","regent-reward-grid");
  for(const id of run.reward.blessings){const r=D.RELICS.find(x=>x.id===id);const card=button("","regent-reward",()=>{if(D.chooseRegent(run,id)){S.play("reward");update();}});card.append(relicArt(id,"regent-reward-art"),el("h2","",r.name),el("p","",r.text),el("span","claim-blessing","Claim inheritance"));grid.append(card);}
- app.append(grid,el("div","next-realm","NEXT  ·  "+next.name+"  →"));
+ const bottom=el("div","regent-bottom");bottom.append(potionSpoil(),el("div","next-realm","NEXT  ·  "+next.name+"  →"));app.append(grid,bottom);
 }
 function renderCamp(){
  app.className="room-screen";app.append(heading("SANCTUM","The Last Refuge","Choose one rite."));

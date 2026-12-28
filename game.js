@@ -1,7 +1,18 @@
 /* Duskbound: Citadel of Embers — original deterministic deckbuilder engine. */
 (function(root,factory){if(typeof module==="object"&&module.exports)module.exports=factory();else root.Duskbound=factory();})(typeof globalThis!=="undefined"?globalThis:this,function(){
 "use strict";
-const VERSION="0.5.0", MAX_ENERGY=3, FLOORS=16, LANES=5;
+const VERSION="0.6.0", MAX_ENERGY=3, FLOORS=16, LANES=5;
+const POTION_SLOTS=3,POTION_CHANCES=Object.freeze({battle:.35,elite:.65,boss:1});
+const POTIONS=Object.freeze({
+ crimson:{name:"Crimson Draught",color:"#ee777c",target:"party",text:"Restore 16 HP to a living party member.",effects:{heal:16}},
+ bastion:{name:"Bastion Tonic",color:"#88c7f7",target:"party",text:"Grant 14 Guard to a living party member.",effects:{block:14}},
+ emberblood:{name:"Emberblood",color:"#efad68",target:"party",text:"Grant 3 Might and 2 Focus for this battle.",effects:{might:3,focus:2}},
+ aether:{name:"Aether Distillate",color:"#9de9ed",target:"hero",text:"Gain 2 Aether and draw 1 card.",effects:{energy:2,draw:1}},
+ serpent:{name:"Serpent Extract",color:"#b2e68e",target:"enemy",text:"Apply 9 Venom to one enemy.",effects:{poison:9}},
+ frost:{name:"Winterglass",color:"#c8b7f7",target:"enemy",text:"Apply 8 Chill and 2 Frailty to one enemy.",effects:{chill:8,weak:2}},
+ renewal:{name:"Moonwell Essence",color:"#f5f1cb",target:"party",text:"Grant 6 Renewal and 1 Aegis to a living party member.",effects:{regen:6,aegis:1}},
+ sunburst:{name:"Sunburst Flask",color:"#f8cf78",target:"all",text:"Deal 16 damage to every living enemy.",effects:{damage:16}}
+});
 const C=(name,cost,type,text,effects,art=12,rarity="common")=>({name,cost,type,text,effects,art,rarity});
 const CARDS={
   cleave:C("Sundering Arc",1,"Strike","Deal 7 damage.",{damage:7}),
@@ -285,7 +296,7 @@ function freshContractSeed(){return globalThis.crypto?.getRandomValues?globalThi
 function createRun(id,seed=Date.now(),contractSeed=freshContractSeed()){
  const hero=HEROES.find(h=>h.id===id);if(!hero)throw Error("Unknown hero");
  const numeric=seedValue(seed);
- const s={version:VERSION,heroId:id,seed:numeric,rng:numeric,act:0,regentsDefeated:[],actRewards:[],encounterBags:{},lastEncounter:{},hp:hero.hp,maxHp:hero.hp,gold:45,deck:[...hero.deck,"bond","rally","lumen"].map((id,i)=>({id,uid:i+1,up:false})),nextUid:hero.deck.length+4,relics:[],allies:[],pendingAllies:[],fallenAllies:[],quests:[],boons:[],eventHistory:[],explored:[],floor:0,path:[],map:[],phase:"map",battle:null,reward:null,room:null,history:[],victories:0};
+ const s={version:VERSION,heroId:id,seed:numeric,rng:numeric,act:0,regentsDefeated:[],actRewards:[],encounterBags:{},lastEncounter:{},hp:hero.hp,maxHp:hero.hp,gold:45,deck:[...hero.deck,"bond","rally","lumen"].map((id,i)=>({id,uid:i+1,up:false})),nextUid:hero.deck.length+4,relics:[],potions:Array(POTION_SLOTS).fill(null),potionRng:seedValue("alchemy:"+numeric),allies:[],pendingAllies:[],fallenAllies:[],quests:[],boons:[],eventHistory:[],explored:[],floor:0,path:[],map:[],phase:"map",battle:null,reward:null,room:null,history:[],victories:0};
  s.map=makeMap(s);s.quests=makeQuests({rng:seedValue(contractSeed)});
  // Keep the 0.3.0 world RNG sequence (five historical contract draws), independently of the fresh contracts.
  for(let i=0;i<5;i++)rng(s);return s;
@@ -418,6 +429,54 @@ function allyAction(s,a){
  if(plan.guard&&a.hp>0){a.block+=plan.guard;fx(s,a.uid,a.uid,"guard",plan.guard);}
  note(s,def.name+" hits "+target.name+" · "+hit);
 }
+function potionChance(s){return POTION_CHANCES[s.room?.type]||0;}
+function potionRandom(s){const state={rng:s.potionRng??seedValue("alchemy:"+s.seed)};const value=rng(state);s.potionRng=state.rng;return value;}
+function rollPotion(s){
+ const chance=potionChance(s);
+ if(!chance||potionRandom(s)>=chance)return null;
+ const ids=Object.keys(POTIONS),id=ids[Math.floor(potionRandom(s)*ids.length)];
+ const slot=s.potions.indexOf(null);
+ if(slot>=0){s.potions[slot]=id;return {id,claimed:true,slot};}
+ return {id,claimed:false,slot:null};
+}
+function claimPotion(s,slot){
+ const p=s.reward?.potion;
+ if(!["reward","regent"].includes(s.phase)||!p||p.claimed||!POTIONS[p.id]||!Number.isInteger(slot)||slot<0||slot>=POTION_SLOTS)return false;
+ s.potions[slot]=p.id;p.claimed=true;p.slot=slot;return true;
+}
+function discardPotion(s,slot){
+ if(!["map","battle","reward","regent","camp","shop","cache","event","loom"].includes(s.phase)||!Number.isInteger(slot)||slot<0||slot>=POTION_SLOTS||!POTIONS[s.potions?.[slot]])return false;
+ s.potions[slot]=null;return true;
+}
+function potionTargets(s,slot){
+ if(s.phase!=="battle"||!Number.isInteger(slot)||slot<0||slot>=POTION_SLOTS)return [];
+ const p=POTIONS[s.potions?.[slot]];if(!p)return [];
+ return p.target==="enemy"?alive(s.battle).map(e=>e.uid):p.target==="party"?["hero",...s.allies.filter(a=>a.hp>0).map(a=>a.uid)]:p.target==="all"?["all"]:["hero"];
+}
+function usePotion(s,slot,target){
+ const allowed=potionTargets(s,slot);if(!allowed.includes(target))return false;
+ const id=s.potions[slot],p=POTIONS[id],e=p.effects,b=s.battle;
+ // Only consume once a legal target has been selected; never spend Aether.
+ s.potions[slot]=null;b.fx=[];
+ const member=target==="hero"?b:partyUnit(s,target);
+ if(p.target==="party"||p.target==="hero"){
+  if(e.heal)fx(s,"hero",target,"heal",healUnit(s,target,e.heal));
+  if(e.block){member.block+=e.block;b.roundGuard+=e.block;advance(s,"roundGuard",b.roundGuard);fx(s,"hero",target,"guard",e.block);}
+  for(const key of ["might","focus","regen","aegis"])if(e[key]){member[key]=(member[key]||0)+e[key];fx(s,"hero",target,key==="might"||key==="focus"?"buff":key,e[key]);}
+  if(e.energy){b.energy+=e.energy;fx(s,"hero","hero","buff",e.energy);}
+  if(e.draw)draw(s,e.draw);
+ }else{
+  const targets=target==="all"?alive(b):alive(b).filter(x=>x.uid===target);
+  for(const t of targets){
+   if(e.damage){const hit=damage(t,e.damage);dealt(s,hit);fx(s,"hero",t.uid,"spell",hit);}
+   for(const [key,trace] of [["poison","venom"],["chill","chill"],["weak","frailty"]])if(e[key]&&t.hp>0){t[key]=(t[key]||0)+e[key];advance(s,"afflict",e[key]);fx(s,"hero",t.uid,trace,e[key]);}
+  }
+ }
+ note(s,p.name+" used · "+(target==="all"?"All enemies":displayName(s,target)));
+ if(!alive(b).some(t=>t.uid===b.target))b.target=alive(b)[0]?.uid||null;
+ check(s);return true;
+}
+function energyCapacity(s){return MAX_ENERGY+relicSum(s,"roundEnergy")+(s.battle?.turn===1?(hero(s).bonus.energy||0)+relicSum(s,"energy"):0);}
 function recordRegent(s){
  const act=s.act||0,regent=actData(s).regent;
  if(!(s.regentsDefeated??=[]).includes(regent.id)){s.regentsDefeated.push(regent.id);advance(s,"regents");s.history.push(regent.name+" defeated.");}
@@ -430,8 +489,8 @@ function check(s){
  if(!alive(s.battle).length){
   s.victories++;if(s.battle.lostHP===0)advance(s,"flawless");if(s.battle.turn<=3)advance(s,"swift");if(s.room.type==="elite")advance(s,"elites");
   const award=(s.room.type==="boss"?90:s.room.type==="elite"?50:28)+(s.act||0)*6+relicSum(s,"gold");s.gold+=award;healHero(s,(hero(s).bonus.victoryHeal||0)+relicSum(s,"heal"));
-  if(s.room.type==="boss"){recordRegent(s);if(s.reward)s.reward.gold=award;return;}
-  s.reward={gold:award,cards:cardOffer(s),relic:s.room.type==="elite"?pick(s,regularRelics(s))?.id:null};s.phase="reward";
+  if(s.room.type==="boss"){recordRegent(s);if(s.reward){s.reward.gold=award;s.reward.potion=rollPotion(s);}return;}
+  s.reward={gold:award,cards:cardOffer(s),relic:s.room.type==="elite"?pick(s,regularRelics(s))?.id:null,potion:rollPotion(s)};s.phase="reward";
  }
 }
 function chooseRegent(s,id){
@@ -495,20 +554,23 @@ function applyEffects(s,e,changes){
  if(e.relic||e.eclipse){const id=e.eclipse?"eclipse":pick(s,regularRelics(s))?.id;if(id&&grantRelic(s,id))changes.push("Relic: "+RELICS.find(r=>r.id===id).name);else{s.gold+=25;changes.push("+25 embers");}}
 }
 function chooseEvent(s,i){if(!canChoose(s,i))return false;const event=eventData(s),choice=event.choices[i],changes=[],oldCards=new Set(s.deck.map(c=>c.uid)),oldRelics=new Set(s.relics);applyEffects(s,choice.effects,changes);if(s.phase==="event")advance(s,"events");s.history.push(event.name+" — "+choice.name+(changes.length?": "+changes.join(" · "):""));s.eventResult={name:event.name,choice:choice.name,changes:changes.length?changes:["No change."],items:[...s.deck.filter(c=>!oldCards.has(c.uid)).map(c=>({kind:"card",card:{...c}})),...s.relics.filter(id=>!oldRelics.has(id)).map(id=>({kind:"relic",id}))]};return leave(s);}
-function validSave(s){return !!(s&&[VERSION,"0.4.0","0.3.1","0.3.0","0.2.1","0.2.0","0.1.0"].includes(s.version)&&HEROES.some(h=>h.id===s.heroId)&&Array.isArray(s.deck)&&s.deck.every(c=>CARDS[c.id])&&Array.isArray(s.map)&&Array.isArray(s.path)&&["map","battle","reward","regent","camp","shop","cache","event","loom","victory","defeat"].includes(s.phase)&&Number.isFinite(s.hp)&&s.hp>=0);}
+function validSave(s){return !!(s&&[VERSION,"0.5.0","0.4.0","0.3.1","0.3.0","0.2.1","0.2.0","0.1.0"].includes(s.version)&&HEROES.some(h=>h.id===s.heroId)&&Array.isArray(s.deck)&&s.deck.every(c=>CARDS[c.id])&&Array.isArray(s.map)&&Array.isArray(s.path)&&["map","battle","reward","regent","camp","shop","cache","event","loom","victory","defeat"].includes(s.phase)&&Number.isFinite(s.hp)&&s.hp>=0);}
 function migrateSave(s){
  if(!validSave(s))return null;
  if(!Array.isArray(s.allies))s.allies=[];
- if(![VERSION,"0.4.0","0.3.1","0.3.0"].includes(s.version)){
+ if(![VERSION,"0.5.0","0.4.0","0.3.1","0.3.0"].includes(s.version)){
   for(let i=0;i<s.map.length;i++)for(const n of s.map[i]){n.x=s.map[i].length===1?50:9+(n.col/(s.map[i].length-1))*82;n.y=0;n.next=(s.map[i+1]||[]).filter(m=>m.type==="boss"||Math.abs(n.col-m.col)<=1).map(m=>m.id);}
   s.quests=s.allies.length?[]:makeQuests(s);s.boons=[];s.eventHistory=[];s.explored=[];
   if(s.battle){Object.assign(s.battle,{fx:[],roundCards:0,roundGuard:0,roundDamage:0,lostHP:0});}
  }
+ s.potions=Array.from({length:POTION_SLOTS},(_,i)=>POTIONS[s.potions?.[i]]?s.potions[i]:null);
+ s.potionRng??=seedValue("alchemy:"+s.seed);
+ if(s.reward?.potion&&!POTIONS[s.reward.potion.id])s.reward.potion=null;
  s.pendingAllies??=[];s.fallenAllies??=[];s.act??=0;s.regentsDefeated??=[];s.actRewards??=[];s.encounterBags??={};s.lastEncounter??={};
  for(const q of s.quests||[]){const d=questDef(q);if(d)q.steps??=d.steps.map((step,i)=>q.done?step.target:i===0?Math.min(step.target,q.progress||0):0);}
  if(s.battle){for(const u of [s.battle,...s.battle.enemies,...s.allies])for(const k of ["mark","vulnerable","chill","aegis","thorns","regen"])u[k]??=0;}
  retireFallen(s);
  s.version=VERSION;return s;
 }
-return {VERSION,FLOORS,LANES,CARDS,HEROES,ALLIES,ENEMIES,ELITES,ALL_ENEMIES,ACTS,actData,REGENT_REWARDS,TYPES,RELICS,QUESTS,QUEST_PROGRESS:questProgress,EVENTS,LOOM,LOOMS,createRun,seedValue,makeParty,hero,available,canEnter,enter,cardData,describe,play,selectTarget,intent,enraged,attackPower,intentTarget,allyIntent,displayName,targetKind,legalTargets,endTurn,reward,chooseRegent,rest,upgrade,purge,attune,buy,claim,exitShop,eventData,canChoose,chooseEvent,questDef,validSave,migrateSave};
+return {VERSION,FLOORS,LANES,POTIONS,POTION_SLOTS,POTION_CHANCES,potionChance,potionTargets,usePotion,discardPotion,claimPotion,energyCapacity,CARDS,HEROES,ALLIES,ENEMIES,ELITES,ALL_ENEMIES,ACTS,actData,REGENT_REWARDS,TYPES,RELICS,QUESTS,QUEST_PROGRESS:questProgress,EVENTS,LOOM,LOOMS,createRun,seedValue,makeParty,hero,available,canEnter,enter,cardData,describe,play,selectTarget,intent,enraged,attackPower,intentTarget,allyIntent,displayName,targetKind,legalTargets,endTurn,reward,chooseRegent,rest,upgrade,purge,attune,buy,claim,exitShop,eventData,canChoose,chooseEvent,questDef,validSave,migrateSave};
 });

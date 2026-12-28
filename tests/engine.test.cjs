@@ -161,3 +161,49 @@ test("new combat effects: Mark, Exposed, Chill, Aegis, Thorns, Renewal and Drain
 test("every Regent has a dangerous second-phase pattern, first four cannot end the run",()=>{
  for(const realm of D.ACTS){const e={...realm.regent,rank:"boss",pattern:realm.regent.patterns,hp:realm.regent.hp,maxHp:realm.regent.hp,step:0};assert.ok(!D.enraged(e));const before=D.intent(e);e.hp=Math.floor(e.maxHp/2);assert.ok(D.enraged(e));assert.notDeepEqual(D.intent(e),before);}
 });
+
+test("alchemy is seeded independently, and observed drop rates match 35%/65%/100%",()=>{
+ assert.deepEqual(D.POTION_CHANCES,{battle:.35,elite:.65,boss:1});
+ assert.equal(Object.keys(D.POTIONS).length,8);
+ const rates={battle:0,elite:0,boss:0},kinds=new Set();
+ for(const type of Object.keys(rates))for(let i=0;i<600;i++){
+  const s=start("vela",i);s.room.type=type;
+  s.battle.enemies[0].hp=1;s.battle.enemies[0].block=0;s.battle.hand=[{id:"cleave",uid:999}];s.battle.energy=3;
+  D.play(s,999,"e0");const p=s.reward?.potion;
+  if(p){rates[type]++;kinds.add(p.id);assert.equal(p.claimed,true);assert.equal(s.potions[p.slot],p.id);}
+  else assert.deepEqual(s.potions,[null,null,null]);
+ }
+ assert.ok(Math.abs(rates.battle/600-.35)<.07,JSON.stringify(rates));assert.ok(Math.abs(rates.elite/600-.65)<.07,JSON.stringify(rates));
+ assert.equal(rates.boss,600);assert.equal(kinds.size,8);
+ const a=start("vela",41),b=structuredClone(a);b.potionRng=12345;
+ for(const s of [a,b]){s.battle.enemies[0].hp=1;s.battle.hand=[{id:"cleave",uid:999}];D.play(s,999,"e0");}
+ assert.equal(a.rng,b.rng);assert.deepEqual(a.reward.cards,b.reward.cards);
+});
+test("potions use legal explicit targets, persist across fights, and cost no Aether",()=>{
+ const s=start(),b=s.battle;s.allies=D.makeParty(["fox"]);const ally=s.allies[0];ally.hp=5;
+ s.hp=20;s.potions=["crimson","bastion","emberblood"];const before=JSON.stringify(s);
+ assert.equal(D.usePotion(s,0,"e0"),false);assert.equal(D.usePotion(s,-1,"hero"),false);assert.equal(JSON.stringify(s),before);
+ assert.deepEqual(D.potionTargets(s,0),["hero",ally.uid]);assert.ok(D.usePotion(s,0,ally.uid));assert.equal(ally.hp,Math.min(ally.maxHp,21));assert.equal(s.potions[0],null);
+ assert.ok(D.usePotion(s,1,"hero"));assert.equal(b.block,14+(D.hero(s).bonus.block||0));
+ assert.ok(D.usePotion(s,2,ally.uid));assert.equal(ally.might,3);assert.equal(ally.focus,2);assert.equal(b.energy,3);
+ s.potions=["aether","serpent","frost"];const hand=b.hand.length;assert.ok(D.usePotion(s,0,"hero"));assert.equal(b.energy,5);assert.equal(b.hand.length,hand+1);
+ assert.ok(D.usePotion(s,1,"e0"));assert.equal(b.enemies[0].poison,9);
+ assert.ok(D.usePotion(s,2,"e0"));assert.equal(b.enemies[0].chill,8);assert.equal(b.enemies[0].weak,2);
+ s.potions=["renewal","sunburst",null];assert.ok(D.usePotion(s,0,"hero"));assert.equal(b.regen,6);assert.equal(b.aegis,1);
+ b.enemies[0].hp=1;b.enemies[0].block=0;s.potionRng=0;assert.ok(D.usePotion(s,1,"all"));assert.equal(s.phase,"reward");assert.ok(s.reward.potion);assert.ok(D.reward(s));assert.equal(s.phase,"map");
+ const saved=D.migrateSave(JSON.parse(JSON.stringify(s)));assert.deepEqual(saved.potions,s.potions);assert.equal(D.usePotion(saved,0,"hero"),false);
+});
+test("full belt offers a one-time replacement; declining doesn't change carried potions",()=>{
+ for(const claim of [true,false]){
+  const s=start();s.potionRng=0;s.potions=["crimson","bastion","aether"];const initial=s.potions.slice();
+  s.battle.enemies[0].hp=1;s.battle.hand=[{id:"cleave",uid:99}];D.play(s,99,"e0");assert.equal(s.phase,"reward");const p=s.reward.potion;assert.ok(p&&!p.claimed);assert.deepEqual(s.potions,initial);
+  assert.equal(D.claimPotion(s,3),false);assert.equal(D.claimPotion(s,"0"),false);
+  if(claim){assert.ok(D.claimPotion(s,1));assert.equal(s.potions[1],p.id);assert.equal(D.claimPotion(s,2),false);}
+  else assert.deepEqual(s.potions,initial);
+  const kept=s.potions.slice();assert.ok(D.reward(s));assert.deepEqual(s.potions,kept);assert.ok(D.discardPotion(s,0));assert.equal(s.potions[0],null);assert.equal(D.discardPotion(s,0),false);
+ }
+});
+test("0.5.0 save migration preserves later act, current battle, map and relics with new empty belt",()=>{
+ const s=start();s.version="0.5.0";s.act=2;s.regentsDefeated=D.ACTS.slice(0,2).map(a=>a.regent.id);s.relics=["embercrown","mireheart"];delete s.potions;delete s.potionRng;
+ const prior=structuredClone(s),m=D.migrateSave(s);assert.equal(m.version,D.VERSION);assert.equal(m.act,2);assert.deepEqual(m.battle,prior.battle);assert.deepEqual(m.relics,prior.relics);assert.deepEqual(m.map,prior.map);assert.deepEqual(m.potions,[null,null,null]);
+});

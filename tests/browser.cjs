@@ -90,6 +90,26 @@ async function drag(page,card,target,valid){
  await page.getByRole("button",{name:/Buy an echo/}).click();await page.locator(".reveal-card").waitFor();assert.equal((await state()).deck.length,15);assert.equal((await state()).eventResult.items.length,2);
  await page.screenshot({path:path.join(root,"test-artifacts","card-reveal.png")});await page.locator(".reveal-card").click();await until(page,()=>JSON.parse(localStorage.getItem("duskbound-run")).eventResult?.items?.length===1);
  await resume();await page.locator(".reveal-card").waitFor();await page.getByRole("button",{name:"Continue",exact:true}).click();await until(page,()=>!JSON.parse(localStorage.getItem("duskbound-run")).eventResult);assert.equal((await state()).deck.length,15);
+ // Alchemy belt and card fan: exercise real targeting and a full-belt victory.
+ await page.setViewportSize(sizes[1]);await resume(()=>{const s=Duskbound.createRun("vela",13);Duskbound.enter(s,"0-0");s.potions=["crimson","aether","sunburst"];s.hp=30;s.battle.hand=[{id:"cleave",uid:801},{id:"ward",uid:802},{id:"flare",uid:803},{id:"resolve",uid:804},{id:"rally",uid:805}];s.battle.enemies[0].hp=50;localStorage.setItem("duskbound-run",JSON.stringify(s));});
+ assert.equal(await page.locator(".potion-belt .potion-slot.filled").count(),3);
+ await until(page,()=>[...document.querySelectorAll(".potion-slot img")].every(x=>x.complete&&x.naturalWidth>0));
+ await page.locator('.potion-slot[data-slot="0"]').hover();assert.match(await page.locator("#status-tooltip").textContent(),/Crimson Draught/);
+ await page.mouse.move(20,65);await fits(page,".combatant,.hand .card,.end-turn,.potion-belt,.relic-rail");
+ const card=page.locator('.hand [data-card-uid="803"]');const rest=await card.boundingBox();await card.hover();await page.waitForTimeout(300);const raised=await card.boundingBox();assert.ok(raised.y<rest.y-15,"Card lifts on hover");
+ await page.screenshot({path:path.join(root,"test-artifacts","alchemy-fanned-hand.png")});await page.mouse.move(20,65);
+ await page.locator('.potion-slot[data-slot="0"]').click();assert.match(await page.locator("#modal-title").textContent(),/Crimson Draught/);
+ await page.getByRole("button",{name:"Use on Vela"}).click();await until(page,()=>!document.body.classList.contains("resolving"));assert.equal((await state()).hp,46);assert.equal((await state()).potions[0],null);
+ const energy=(await state()).battle.energy;await page.locator('.potion-slot[data-slot="1"]').click();await page.getByRole("button",{name:"Use on Vela"}).click();await until(page,()=>!document.body.classList.contains("resolving"));assert.equal((await state()).battle.energy,energy+2);
+ await resume(()=>{const s=JSON.parse(localStorage.getItem("duskbound-run"));s.potions=["serpent","frost","sunburst"];s.battle.enemies[0].hp=1;s.potionRng=0;localStorage.setItem("duskbound-run",JSON.stringify(s));});
+ // A potion kill uses the empty consumed slot; the drop is automatically awarded.
+ await page.locator('.potion-slot[data-slot="2"]').click();await page.getByRole("button",{name:"Throw at all foes"}).click();await page.locator(".potion-spoil").waitFor();assert.equal((await state()).phase,"reward");assert.equal((await state()).reward.potion.claimed,true);await fits(page,".potion-spoil,.reward-grid .card");await page.screenshot({path:path.join(root,"test-artifacts","potion-drop.png")});
+ await page.getByRole("button",{name:/Skip reward/}).click();assert.equal(await page.locator(".map-footer .potion-slot.filled").count(),3);
+ // Full belt: choose a specific slot to replace, with no duplicate awards.
+ await resume(()=>{const s=Duskbound.createRun("vela",4);Duskbound.enter(s,"0-0");s.potions=["crimson","bastion","aether"];s.battle.enemies[0].hp=1;s.battle.hand=[{id:"cleave",uid:811}];s.battle.energy=3;s.potionRng=0;localStorage.setItem("duskbound-run",JSON.stringify(s));});
+ await drag(page,page.locator('.hand [data-card-uid="811"]'),page.locator('[data-drop-target="e0"]'),true);await page.locator(".potion-swap").first().waitFor();assert.equal((await state()).reward.potion.claimed,false);await page.screenshot({path:path.join(root,"test-artifacts","potion-full-belt.png")});
+ const drop=(await state()).reward.potion.id;await page.locator(".potion-swap").nth(1).click();assert.equal((await state()).potions[1],drop);assert.equal(await page.locator(".potion-swap").count(),0);
+ await page.getByRole("button",{name:/Skip reward/}).click();
  // Actual final blow against Act I Regent opens its three legendary rewards.
  await page.setViewportSize(sizes[1]);await resume(()=>{const s=Duskbound.createRun("vela",13);s.floor=15;s.path=[s.map[14][0].id];Duskbound.enter(s,"15-0");s.relics=["amber","lantern","talisman"];s.battle.enemies[0].hp=1;s.battle.hand=[{id:"cleave",uid:989}];localStorage.setItem("duskbound-run",JSON.stringify(s));});
  assert.equal(await page.locator(".regent-foe").count(),1);assert.match(await page.locator(".regent-foe .intent-extra").textContent(),/ENRAGED/);assert.equal(await page.locator(".battle-top .rail-relic").count(),3);
@@ -102,5 +122,7 @@ async function drag(page,card,target,valid){
  // Last act scary Regent renders with its own artwork, arena and frenzy behavior.
  await resume(()=>{const s=Duskbound.createRun("vela",5);s.act=4;s.regentsDefeated=Duskbound.ACTS.slice(0,4).map(a=>a.regent.id);s.relics=["embercrown","mireheart","forgesoul","astralaegis"];s.floor=15;s.path=[s.map[14][0].id];Duskbound.enter(s,"15-0");s.battle.enemies[0].hp=135;localStorage.setItem("duskbound-run",JSON.stringify(s));});
  await until(page,()=>[...document.querySelectorAll(".combat-sprite")].every(x=>x.complete&&x.naturalWidth>0));assert.match(await page.locator(".regent-foe h2").textContent(),/King Beyond/);assert.match(await page.locator(".regent-foe .intent-extra").textContent(),/ENRAGED/);await fits(page,".combatant,.hand .card,.end-turn,.relic-rail");await page.screenshot({path:path.join(root,"test-artifacts","final-regent.png")});
+ await resume(()=>{const s=Duskbound.createRun("vela",15);Duskbound.enter(s,"0-0");s.potions=["crimson","bastion","aether"];s.battle.hand=Array.from({length:10},(_,i)=>({id:["cleave","ward","flare","resolve","rally"][i%5],uid:1000+i}));s.battle.energy=4;localStorage.setItem("duskbound-run",JSON.stringify(s));});
+ await fits(page,".hand .card,.combatant,.potion-belt");await page.screenshot({path:path.join(root,"test-artifacts","ten-card-hand.png")});
  assert.deepEqual(errors,[]);console.log("New campaign: seed, ascending map, no-click casting, drag, sound, companion recruitment, support, event, Loom, save and viewport tests, elite artwork, shield UI, status tooltip, delayed recruitment, and persisted reward reveals passed.");
  }finally{if(browser)await browser.close();server.kill();fs.rmSync(directory,{recursive:true,force:true});}})().catch(e=>{console.error(e);process.exitCode=1;});

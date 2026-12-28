@@ -1,6 +1,6 @@
 # Duskbound: Citadel of Embers
 
-**v0.5.0 — Five Thrones**
+**v0.6.0 — Alchemy & Arena**
 
 An original single-player fantasy roguelike deckbuilder built in HTML, CSS and JavaScript. No server, dependency installation, account, LLM or network connection is required to play.
 
@@ -8,7 +8,7 @@ An original single-player fantasy roguelike deckbuilder built in HTML, CSS and J
 
 **Windows (recommended):** Download `Duskbound.exe` from the latest GitHub release and double-click it. Your default browser opens automatically at http://127.0.0.1:8769. The executable contains every game asset and Python; no installation, internet, or Ollama is required. Keep its console open while playing; close it to stop. If Windows SmartScreen warns about an unsigned application, verify the release checksums and publisher/source before deciding whether to run.
 
-**Important:** Close the previous launcher first. Existing local-server saves retain their old map, deck, and living recruited companions; companions already at zero HP are permanently retired. Existing expeditions become Act I; any old in-progress encounter is retained. Incomplete contracts carry their first-objective progress into the new two-stage structure. Begin a **new expedition** to roll a fresh pair of contracts, independently of the world seed. Use the same browser/profile and launcher address for saved runs. Portable ZIP `file://` saves are stored separately.
+**Important:** Close the previous launcher first. Existing local-server saves retain their old map, deck, and living recruited companions; companions already at zero HP are permanently retired. Expeditions from before v0.5.0 start in Act I; v0.5.0 expeditions retain their act and in-progress encounter. Older saves receive an empty three-slot potion belt. Incomplete contracts carry their first-objective progress into the new two-stage structure. Begin a **new expedition** to roll a fresh pair of contracts, independently of the world seed. Use the same browser/profile and launcher address for saved runs. Portable ZIP `file://` saves are stored separately.
 
 **Portable:** Extract the ZIP and open `index.html`, or clone this repository. Run `python launch.py` from the source directory to launch the same local game.
 
@@ -21,6 +21,8 @@ An original single-player fantasy roguelike deckbuilder built in HTML, CSS and J
 - Start alone. Two companion contracts drawn independently from 12 objectives and revealed only after beginning the expedition; earn up to two of four original companions by completing them. Track progress on the map or in Contracts. Each contract has two demanding objectives, both of which must be fulfilled; earned companions join at the beginning of the next battle, never during the current one. Living companions retain their exact health between fights and can be healed by cards or Sanctums. If a companion falls, it is permanently lost for that expedition.
 - Sanctums offer Rest, Temper, Attune or Purge. Nine original ordinary/rare relics, including the exclusive Eclipse Sigil, and twelve legendary Regent inheritances (choose exactly one of three after each of the first four Regents). Each inheritance also restores 30% of hero maximum HP and 40% of surviving companion maximum HP. More demanding encounters, stronger elites, and enemy attacks that intensify with prolonged combat.
 - Cinematic shared battlefield with animated independently moving sprites, card trails/impact effects, action sounds, companion action previews, blue Guard-protected HP bars and explanations when hovering statuses. Short, dry, level-matched sound effects are bundled locally; no fanfare or stacking. Toggle sound using the musical-note button or adjust volume in the field guide. No online requests or soundtrack required.
+- Alchemy: three persistent slots, eight original illustrated potions, 35% drop chance in normal chambers, 65% after elites and guaranteed after non-final Regents. Drops fill an empty slot automatically or allow replacement from a full belt. Click a potion in the belt to choose a legal target or discard it; potions cost no Aether.
+- Cinematic arena HUD: focused enemy intent glyphs, fanned on-screen hand, card lift on hover, curved targeting trail, and integrated Aether and relic indicators. Mobile uses a compact card grid.
 - Local save/resume. Starting a new expedition replaces the previous save only after confirmation.
 
 ## Controls
