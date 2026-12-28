@@ -13,7 +13,7 @@ import urllib.request
 import webbrowser
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
-VERSION = "0.1.1"
+VERSION = "0.2.0"
 APP = "duskbound"
 DEFAULT_PORT = 8769
 ROOT = Path(__file__).resolve().parent
@@ -22,6 +22,8 @@ ASSETS = {
     "/index.html": ("index.html", "text/html; charset=utf-8"),
     "/style.css": ("style.css", "text/css; charset=utf-8"),
     "/art.js": ("art.js", "application/javascript; charset=utf-8"),
+    "/cards-art.js": ("cards-art.js", "application/javascript; charset=utf-8"),
+    "/sprites.js": ("sprites.js", "application/javascript; charset=utf-8"),
     "/game.js": ("game.js", "application/javascript; charset=utf-8"),
     "/app.js": ("app.js", "application/javascript; charset=utf-8"),
 }
@@ -57,7 +59,7 @@ def acquire_lock(path):
         return None
 
 def handler_for(root, token):
-    # Preload only five explicit assets. Never expose the user's filesystem.
+    # Preload only explicit game assets. Never expose the user's filesystem.
     assets = {url: (root.joinpath(name).read_bytes(), mime) for url, (name, mime) in ASSETS.items()}
     health = json.dumps({"app": APP, "token": token, "version": VERSION}).encode()
     class Handler(BaseHTTPRequestHandler):

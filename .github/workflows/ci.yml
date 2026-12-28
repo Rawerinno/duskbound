@@ -43,6 +43,7 @@ jobs:
           --name Duskbound
           --add-data "index.html;." --add-data "style.css;."
           --add-data "art.js;." --add-data "game.js;." --add-data "app.js;."
+          --add-data "cards-art.js;." --add-data "sprites.js;."
           launch.py
       - name: Smoke test packaged executable
         run: python tests/smoke_exe.py dist/Duskbound.exe
@@ -65,19 +66,19 @@ jobs:
           path: release
       - name: Package offline game and checksum
         run: |
-          zip -9 release/Duskbound-v0.1.1.zip index.html style.css art.js game.js app.js README.md
+          zip -9 release/Duskbound-v0.2.0.zip index.html style.css art.js cards-art.js sprites.js game.js app.js README.md
           cd release
-          sha256sum Duskbound.exe Duskbound-v0.1.1.zip > SHA256SUMS.txt
+          sha256sum Duskbound.exe Duskbound-v0.2.0.zip > SHA256SUMS.txt
       - uses: actions/upload-artifact@v4
         with:
-          name: Duskbound-release-v0.1.1
+          name: Duskbound-release-v0.2.0
           path: release/
       - name: Publish one-click Windows release
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          if ! gh release view v0.1.1 >/dev/null 2>&1; then
-            gh release create v0.1.1 release/Duskbound.exe release/Duskbound-v0.1.1.zip release/SHA256SUMS.txt --target "$GITHUB_SHA" --title "Duskbound v0.1.1 — One-click Windows launcher" --notes "Download Duskbound.exe and double-click it to open the game in your default browser. All game assets are bundled; Python, Ollama and internet access are not required. Keep the launcher window open while playing. Unsigned Windows x64 executable; checksum included. The portable ZIP is still available."
+          if ! gh release view v0.2.0 >/dev/null 2>&1; then
+            gh release create v0.2.0 release/Duskbound.exe release/Duskbound-v0.2.0.zip release/SHA256SUMS.txt --target "$GITHUB_SHA" --title "Duskbound v0.2.0 — Party & the Ember Citadel" --notes "Download Duskbound.exe and double-click it to open the game in your default browser. All game assets are bundled; Python, Ollama and internet access are not required. Keep the launcher window open while playing. Unsigned Windows x64 executable; checksum included. New: drag-to-target cards, two selectable companions, 16 chambers across five lanes, 39 uniquely illustrated cards and a viewport-fit HUD. Start a new expedition to see the expanded map. The portable ZIP is also available."
           else
             echo "Release already exists; new builds are available as workflow artifacts."
           fi
