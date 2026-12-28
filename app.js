@@ -205,12 +205,13 @@ function showTip(owner){
  statusTip.style.left=Math.max(8,Math.min(innerWidth-t.width-8,r.left+r.width/2-t.width/2))+"px";
  statusTip.style.top=(r.top>=t.height+12?r.top-t.height-8:Math.min(innerHeight-t.height-8,r.bottom+8))+"px";
 }
-document.addEventListener("pointerover",e=>{const owner=e.target.closest?.("[data-tip]");if(owner&&owner!==tipOwner)showTip(owner)});
+const hoverTip=e=>{const owner=e.target.closest?.("[data-tip]");if(owner&&owner!==tipOwner)showTip(owner);};
+document.addEventListener("pointerover",hoverTip,true);document.addEventListener("pointermove",hoverTip,true);
 document.addEventListener("pointerout",e=>{if(tipOwner&&!tipOwner.contains(e.relatedTarget))hideTip()});
 document.addEventListener("focusin",e=>{const owner=e.target.closest?.("[data-tip]");if(owner)showTip(owner)});document.addEventListener("focusout",hideTip);window.addEventListener("resize",hideTip);document.addEventListener("scroll",hideTip,true);
 function effectBadge(k,value,cls="effect",showLabel=false,tooltip=""){
  const [glyph,label]=effectInfo[k]||["✧",k],n=el("span",cls+" "+k),icon=el("span","effect-icon",glyph);
- icon.setAttribute("aria-hidden","true");n.append(icon,el("strong","effect-value",String(value)));if(showLabel)n.append(el("small","effect-label",label));n.dataset.tip=descriptionFor(k,value);n.setAttribute("aria-label",(tooltip||label+" "+value)+". "+(effectHelp[k]||""));if(cls==="status"){n.tabIndex=0;n.setAttribute("aria-describedby","status-tooltip");}return n;
+ icon.setAttribute("aria-hidden","true");n.append(icon,el("strong","effect-value",String(value)));if(showLabel)n.append(el("small","effect-label",label));n.dataset.tip=descriptionFor(k,value);n.setAttribute("aria-label",(tooltip||label+" "+value)+". "+(effectHelp[k]||""));if(cls==="status"){n.tabIndex=0;n.setAttribute("aria-describedby","status-tooltip");n.addEventListener("pointerenter",()=>showTip(n));}return n;
 }
 function renderCard(c,onClick,preview=false){
  const id=typeof c==="string"?c:c.id,data=typeof c==="string"?D.CARDS[c]:D.cardData(c),n=el(onClick?"button":"article","card "+data.type.toLowerCase()+" "+data.rarity+(preview?" preview":""));

@@ -32,8 +32,8 @@ async function drag(page,card,target,valid){
  await page.mouse.up();await page.waitForTimeout(350);await until(page,()=>!document.body.classList.contains("resolving"));
  assert.equal(await page.locator(".drag-ghost").count(),0);
 }
-(async()=>{let browser;try{
- const url=await ready();browser=await chromium.launch({headless:true,...(process.env.CHROMIUM_PATH?{executablePath:process.env.CHROMIUM_PATH}:{})});const page=await browser.newPage({viewport:sizes[1]});const errors=[];page.on("pageerror",err=>{errors.push(String(err));console.error("PAGE ERROR:",err)});
+(async()=>{let browser,page;try{
+ const url=await ready();browser=await chromium.launch({headless:true,...(process.env.CHROMIUM_PATH?{executablePath:process.env.CHROMIUM_PATH}:{})});page=await browser.newPage({viewport:sizes[1]});const errors=[];page.on("pageerror",err=>{errors.push(String(err));console.error("PAGE ERROR:",err)});
  const state=()=>page.evaluate(()=>JSON.parse(localStorage.getItem("duskbound-run")));
  async function resume(mutator){if(mutator)await page.evaluate(mutator);await page.reload();await page.getByRole("button",{name:/Continue saved expedition/}).click();}
  await page.addInitScript(()=>{window.soundPlays=[];const play=HTMLMediaElement.prototype.play;HTMLMediaElement.prototype.play=function(){window.soundPlays.push({src:this.src.slice(0,30),volume:this.volume,rate:this.playbackRate});return play.call(this);}});
@@ -57,7 +57,7 @@ async function drag(page,card,target,valid){
  await page.locator("#nav-quests").click();assert.equal(await page.locator("#modal .quest-card").count(),2);await page.locator("#close").click();
  await page.locator(".route-node.reachable").first().click();await page.locator(".hand .card").first().waitFor();assert.equal(await page.getByRole("button",{name:"Log",exact:true}).count(),0);assert.equal(await page.locator(".intent-value").count(),1);assert.equal(await page.locator(".intent-label").count(),1);assert.equal(await page.locator(".intent-target").count(),1);assert.ok(await page.locator(".hand .effect-icon").count()>0);assert.equal(await page.locator(".hand .card").count(),5);assert.equal(await page.locator(".enemy").count(),1);assert.equal(await page.locator(".ally").count(),0);
  await until(page,()=>[...document.querySelectorAll(".combat-sprite")].every(x=>x.complete&&x.naturalWidth>0));
- await page.locator(".enemy .status.poison").hover();assert.match(await page.locator("#status-tooltip").textContent(),/ignoring Guard/);assert.ok(await page.locator("#status-tooltip").isVisible());await page.mouse.move(20,65);
+ await page.screenshot({path:path.join(root,"test-artifacts","first-battle-layout.png")});await page.locator(".enemy .status.poison").hover();await page.locator("#status-tooltip").waitFor({timeout:4000});assert.match(await page.locator("#status-tooltip").textContent(),/ignoring Guard/);assert.ok(await page.locator("#status-tooltip").isVisible());await page.mouse.move(20,65);
  await fits(page,".combatant,.hand .card,.end-turn,.aether-orb");await page.screenshot({path:path.join(root,"test-artifacts","battle-desktop.png")});
  const before=await state(),attack=page.locator(".hand [data-target-kind=enemy]:enabled").first();
  await attack.click();await page.keyboard.press("1");assert.deepEqual(await state(),before,"click and keyboard must not cast");
@@ -125,4 +125,4 @@ async function drag(page,card,target,valid){
  await resume(()=>{const s=Duskbound.createRun("vela",15);Duskbound.enter(s,"0-0");s.potions=["crimson","bastion","aether"];s.battle.hand=Array.from({length:10},(_,i)=>({id:["cleave","ward","flare","resolve","rally"][i%5],uid:1000+i}));s.battle.energy=4;localStorage.setItem("duskbound-run",JSON.stringify(s));});
  await fits(page,".hand .card,.combatant,.potion-belt");await page.screenshot({path:path.join(root,"test-artifacts","ten-card-hand.png")});
  assert.deepEqual(errors,[]);console.log("New campaign: seed, ascending map, no-click casting, drag, sound, companion recruitment, support, event, Loom, save and viewport tests, elite artwork, shield UI, status tooltip, delayed recruitment, and persisted reward reveals passed.");
- }finally{if(browser)await browser.close();server.kill();fs.rmSync(directory,{recursive:true,force:true});}})().catch(e=>{console.error(e);process.exitCode=1;});
+ }catch(err){if(page){try{await page.screenshot({path:path.join(root,"test-artifacts","failure.png")});console.log("Layout on failure:",await page.evaluate(()=>[...document.querySelectorAll(".combatant,.statuses,.hand-slot,.potion-slot")].map(x=>({cls:x.className,rect:x.getBoundingClientRect().toJSON()}))));}catch(e){console.error(e)}}throw err;}finally{if(browser)await browser.close();server.kill();fs.rmSync(directory,{recursive:true,force:true});}})().catch(e=>{console.error(e);process.exitCode=1;});

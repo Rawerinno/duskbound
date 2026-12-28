@@ -589,3 +589,9 @@ body[data-phase=battle] .topbar{background:linear-gradient(90deg,#172c34f2,#1323
  .potion-dialog-head{grid-template-columns:75px minmax(0,1fr);font-size:14px;gap:8px}.potion-dialog .potion-large{width:75px;height:75px}.potion-targets{grid-template-columns:1fr}
 }
 @media(prefers-reduced-motion:reduce){.battle-screen .hand .card,.potion-slot{transition:none}}
+
+.battle-screen .enemy .target-caption{pointer-events:none;bottom:-4px}
+.battle-screen .statuses{position:relative;z-index:2}
+@media(max-width:720px) and (orientation:portrait){
+ .battle-screen .hand:is([style*="--hand-count: 1;"],[style*="--hand-count: 2;"],[style*="--hand-count: 3;"],[style*="--hand-count: 4;"],[style*="--hand-count: 5;"]){grid-template-rows:minmax(0,1fr)}
+}
