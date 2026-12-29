@@ -1,8 +1,8 @@
 const test=require("node:test"),assert=require("node:assert/strict"),D=require("../game.js");
-test("200 cards include 15 discoveries per champion, all unique and with playable effects",()=>{
- assert.equal(Object.keys(D.CARDS).length,200);
+test("203 cards include 15 discoveries per champion, all unique and with playable effects",()=>{
+ assert.equal(Object.keys(D.CARDS).length,203);
  const exclusive=Object.entries(D.CARDS).filter(([,c])=>c.hero);assert.equal(exclusive.length,90);
- assert.equal(new Set(Object.values(D.CARDS).map(c=>c.name)).size,200);
+ assert.equal(new Set(Object.values(D.CARDS).map(c=>c.name)).size,203);
  const keys=new Set(["damage","block","heal","poison","burn","weak","draw","energy","might","self","vulnerable","mark","chill","thorns","regen","aegis","drain","all"]);
  for(const h of D.HEROES){const cards=exclusive.filter(([,c])=>c.hero===h.id);assert.equal(cards.length,15);assert.deepEqual(cards.reduce((a,[,c])=>(a[c.rarity]++,a),{common:0,uncommon:0,rare:0}),{common:5,uncommon:6,rare:4});
   for(const [id,c] of cards){

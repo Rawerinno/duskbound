@@ -36,32 +36,11 @@ function actTrail(){
 function showRelics(){if(animating)return;pagedList("Relics · "+run.relics.length,run.relics,pageSize(),id=>{
  const r=D.RELICS.find(x=>x.id===id),n=el("article","relic-detail "+relicTier(r));n.append(relicArt(id,"relic-detail-art"),el("h3","",r.name),el("p","",r.text));return n;
  },"relic-library");}
-function activeOmenRows(){
- const current=new Set(run?.phase==="battle"?run.battle?.omenNames||[]:[]),future=new Map();
- for(const omen of run?.omens||[])if(omen.remaining>0)future.set(omen.id,(future.get(omen.id)||0)+omen.remaining);
- const ids=new Set([...current,...future.keys()]);
- return (D.OMENS||[]).filter(omen=>ids.has(omen.id)).map(omen=>{
-  const n=future.get(omen.id)||0,when=[current.has(omen.id)?"This battle":"",n?n+" future "+(n===1?"battle":"battles"):""].filter(Boolean).join(" · ");
-  return {...omen,when};
- });
-}
-function omenButton(){
- const rows=activeOmenRows();if(!rows.length)return null;
- const n=button("☾ "+rows.length,"omen-open",()=>{
-  if(animating)return;
-  const list=el("div","help omen-list");for(const omen of activeOmenRows()){
-   list.append(el("h3","",omen.name),el("p","",omen.text+" · "+omen.when));
-  }openModal("Pacts & omens",list);
- });
- n.dataset.tip=rows.map(o=>o.name+" — "+o.text+" · "+o.when).join(" | ");
- n.setAttribute("aria-label","Pacts and omens: "+rows.map(o=>o.name+", "+o.when).join("; "));
- return n;
-}
 function relicRail(){
  const rail=el("div","relic-rail"),open=button("◇ "+run.relics.length,"relic-open",showRelics);open.title="View all collected relics";open.setAttribute("aria-label","View all "+run.relics.length+" relics");
  const list=el("div","relic-rail-items");list.tabIndex=0;list.setAttribute("aria-label","Collected relics");
  for(const id of run.relics){const r=D.RELICS.find(x=>x.id===id);if(!r)continue;const n=button("","rail-relic "+relicTier(r),showRelics);n.dataset.tip=r.name+" — "+r.text;n.setAttribute("aria-label",n.dataset.tip);n.dataset.relic=id;n.append(relicArt(id,"rail-relic-art"));list.append(n);}
- rail.append(open);const omen=omenButton();if(omen)rail.append(omen);rail.append(list);return rail;
+ rail.append(open,list);return rail;
 }
 function potionArt(id,cls=""){
  const img=el("img","potion-art "+cls);const uri=window.DUSK_POTION_ART?.[id];
@@ -270,6 +249,8 @@ function renderCard(c,onClick,preview=false){
 function handStats(c){return [c.id,!!c.up,run.battle.might||0,run.battle.chill||0].join("|");}
 function createHandSlot(c,i){
  const card=renderCard(c,()=>{});card.classList.add("hand-card","hand-entering");card.style.setProperty("--card-order",i);
+ card.querySelector(".card-rarity")?.remove();card.querySelector(".card-kind")?.remove();card.querySelector(".card-type")?.remove();
+ card.dataset.tip=card.title;
  card.insertBefore(card.querySelector("h3"),card.querySelector(".card-art"));card.dataset.cardUid=c.uid;card.dataset.targetKind=D.targetKind(c);card._handStats=handStats(c);
  card.addEventListener("pointerdown",e=>initiateDrag(e,card,c));card.addEventListener("pointermove",moveDrag);card.addEventListener("pointerup",e=>finishDrag(e));card.addEventListener("pointercancel",e=>finishDrag(e,true));
  // Reduced-motion and aborted entrance animations need no special lifecycle.
@@ -293,7 +274,7 @@ function syncBattleHand(hand=app.querySelector(".battle-shelf .hand")){
   const signature=handStats(c);
   if(card._handStats!==signature){
    const fresh=renderCard(c,()=>{});card.querySelector(".card-effects").replaceWith(fresh.querySelector(".card-effects"));
-   card.title=fresh.title;card.setAttribute("aria-label",fresh.getAttribute("aria-label"));card._handStats=signature;
+   card.title=fresh.title;card.dataset.tip=fresh.title;card.setAttribute("aria-label",fresh.getAttribute("aria-label"));card._handStats=signature;
   }
   if(existing&&layoutChanged)card.classList.remove("hand-entering");
   card.disabled=D.cardData(c).cost>b.energy;
@@ -476,7 +457,7 @@ function renderBattle(){
  syncBattleHand(hand);
 }
 function openPile(title,pile){pagedList(title,pile,pageSize(),c=>renderCard(c,null,true))}
-function renderReward(){const r=run.reward;app.className="room-screen"+(r.demon?" rift-reward":"");app.append(heading(r.demon?"RIFT SEALED":"ENCOUNTER CLEARED",r.demon?"Vharak’s hoard":"Victory spoils",r.demon?"Claim one upgraded rare card. The rift also releases a potion and its treasure.":"Choose one card to enrich your deck, or continue without one."));const summary=el("div","reward-summary");summary.append(el("strong","","◈ +"+r.gold+" embers"));if(r.demon)summary.append(el("strong","rift-heal","♥ +"+r.recovery+" HP"));if(r.relic){const relic=D.RELICS.find(x=>x.id===r.relic),item=el("div","reward-relic "+relicTier(relic));item.dataset.tip=relic.name+" — "+relic.text;item.append(relicArt(relic.id,"reward-relic-art"),el("span","",relic.name));summary.append(item);}app.append(summary,potionSpoil());const list=el("div","reward-grid");for(const id of r.cards)list.append(renderCard(r.upgraded?{id,up:true}:id,()=>{D.reward(run,id);S.play("reward");update()}));app.append(list,button("Skip reward  →","ghost centered",()=>{D.reward(run);update()}));}
+function renderReward(){const r=run.reward;app.className="room-screen"+(r.demon?" rift-reward":"");app.append(heading(r.demon?"RIFT SEALED":"ENCOUNTER CLEARED",r.demon?"Vharak’s hoard":"Victory spoils",r.demon?"Claim one upgraded rare card. The rift also releases a potion and its treasure.":"Choose one card to enrich your deck, or continue without one."));const summary=el("div","reward-summary");summary.append(el("strong","","◈ +"+r.gold+" embers"));if(r.demon)summary.append(el("strong","rift-heal","♥ +"+r.recovery+" HP"));if(r.relic){const relic=D.RELICS.find(x=>x.id===r.relic),item=el("div","reward-relic "+relicTier(relic));item.dataset.tip=relic.name+" — "+relic.text;item.append(relicArt(relic.id,"reward-relic-art"),el("span","",relic.name+(r.relicClaimed?" · Secured":"")));summary.append(item);}app.append(summary,potionSpoil());const list=el("div","reward-grid");for(const id of r.cards)list.append(renderCard(r.upgraded?{id,up:true}:id,()=>{D.reward(run,id);S.play("reward");update()}));app.append(list,button("Skip reward  →","ghost centered",()=>{D.reward(run);update()}));}
 function renderRegent(){
  app.className="room-screen regent-screen";const realm=D.actData(run),next=D.ACTS[run.act+1];
  const throne=el("div","regent-heading");throne.append(el("span","eyebrow","REGENT VANQUISHED · ACT "+romans[run.act]),el("h1","",realm.regent.name),actTrail(),el("p","","Choose one legendary inheritance. Each also restores 30% of hero maximum HP and 40% of surviving companion maximum HP."));app.append(throne);
@@ -555,7 +536,7 @@ function renderEvent(){
  app.className="room-screen event-screen"+(run.phase==="loom"?" loom-screen":"");
  const panel=el("section","event-panel"),illustration=cardArt(event.art,D.CARDS[event.art]?.art||14,"event-illustration"),content=el("div","event-content");
  content.append(el("span","eyebrow",run.phase==="loom"?"☾ ONE OF A KIND":"? DISCOVERY"),el("h1","",event.name),el("p","event-desc",event.desc));
- const options=el("div","event-options");event.choices.forEach((choice,i)=>{const b=button("","event-choice",()=>{if(D.chooseEvent(run,i)){S.play("event");update()}});b.disabled=!D.canChoose(run,i);b.append(el("strong","",choice.name),el("span","",choice.detail));const effect=choice.effects,om=D.OMENS.find(o=>o.id===effect.omen),variants=[["Success",effect.win],["Failure",effect.lose]].map(([label,e])=>({label,omen:D.OMENS.find(o=>o.id===e?.omen)})).filter(x=>x.omen);if(om){const desc="☾ "+om.duration+" battles · "+om.text;b.append(el("span","pact-preview",desc));b.dataset.tip=om.name+" — "+desc;}else if(variants.length){const desc=variants.map(x=>x.label+": "+x.omen.name+" ("+x.omen.duration+" battles) — "+x.omen.text).join(" | ");b.dataset.tip=desc;b.append(el("span","pact-preview","☾ "+variants.map(x=>x.omen.duration+" battles: "+x.omen.name).join(" / ")));}b.setAttribute("aria-label",choice.name+" — "+choice.detail+(b.dataset.tip?" — "+b.dataset.tip:""));options.append(b);});content.append(options);panel.append(illustration,content);app.append(panel);
+ const options=el("div","event-options");event.choices.forEach((choice,i)=>{const b=button("","event-choice",()=>{if(D.chooseEvent(run,i)){S.play("event");update()}});b.disabled=!D.canChoose(run,i);b.append(el("strong","",choice.name),el("span","",choice.detail));b.setAttribute("aria-label",choice.name+" — "+choice.detail);options.append(b);});content.append(options);panel.append(illustration,content);app.append(panel);
 }
 function renderShop(){
  app.className="room-screen shop-screen";app.append(heading("THE BAZAAR","The traveling collector","◈ "+run.gold+" embers"));

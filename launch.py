@@ -13,7 +13,7 @@ import urllib.request
 import webbrowser
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
-VERSION = "0.11.0"
+VERSION = "0.12.0"
 APP = "duskbound"
 DEFAULT_PORT = 8769
 ROOT = Path(__file__).resolve().parent

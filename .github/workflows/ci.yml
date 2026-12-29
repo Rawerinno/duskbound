@@ -76,19 +76,19 @@ jobs:
           path: release
       - name: Package offline game and checksum
         run: |
-          zip -9 release/Duskbound-v0.11.0.zip index.html style.css art.js cards-art.js sprites.js elite-art.js act-sprites-a.js act-sprites-b.js campaign-art.js potion-art.js relic-expansion-art.js invasion-art.js rift-art.js menagerie-a.js menagerie-b.js menagerie-c.js world-art.js sound-bank.js rift-sound.js sound.js game.js app.js README.md
+          zip -9 release/Duskbound-v0.12.0.zip index.html style.css art.js cards-art.js sprites.js elite-art.js act-sprites-a.js act-sprites-b.js campaign-art.js potion-art.js relic-expansion-art.js invasion-art.js rift-art.js menagerie-a.js menagerie-b.js menagerie-c.js world-art.js sound-bank.js rift-sound.js sound.js game.js app.js README.md
           cd release
-          sha256sum Duskbound.exe Duskbound-v0.11.0.zip > SHA256SUMS.txt
+          sha256sum Duskbound.exe Duskbound-v0.12.0.zip > SHA256SUMS.txt
       - uses: actions/upload-artifact@v4
         with:
-          name: Duskbound-release-v0.11.0
+          name: Duskbound-release-v0.12.0
           path: release/
       - name: Publish one-click Windows release
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          if ! gh release view v0.11.0 >/dev/null 2>&1; then
-            gh release create v0.11.0 release/Duskbound.exe release/Duskbound-v0.11.0.zip release/SHA256SUMS.txt --target "$GITHUB_SHA" --title "Duskbound v0.11.0 — Colossal Combat" --notes "Download Duskbound.exe and double-click it to open the game in your default browser. All game assets are bundled; Python, Ollama and internet access are not required. Keep the launcher window open while playing. Unsigned Windows x64 executable; checksum included. New: a persistent, smoothly recentering combat hand, with no disappear-and-redeal effect for remaining cards. Dramatically enlarged champion, companion and enemy sprites with controlled artistic overspill. All 57 foes and their moves retained. 40 rewritten and new ordinary events, five rare chambers, mandatory consequential choices, 15 multi-encounter pacts, deck transformations, duplication and potion exchanges. Sanctum rites use an illustrated UI and specific result reveals. The 3% Vharak invasion, cinematic impact animations and quiet soundboard remain. 200 cards and 124 relics retained. Existing saves remain compatible. The portable ZIP is also available."
+          if ! gh release view v0.12.0 >/dev/null 2>&1; then
+            gh release create v0.12.0 release/Duskbound.exe release/Duskbound-v0.12.0.zip release/SHA256SUMS.txt --target "$GITHUB_SHA" --title "Duskbound v0.12.0 — Clarity and Consequence" --notes "Download Duskbound.exe and double-click it to open the game in your default browser. All game assets are bundled; Python, Ollama and internet access are not required. Keep the launcher window open while playing. Unsigned Windows x64 executable; checksum included. New: high-contrast large combat card numbers, automatic Elite relics and acquisition reveal, 50 immediate-effect events with no delayed battle pacts, three event-only burden cards and slightly shorter combat art. 57 foes, 203 cards and 124 relics retained; existing saves compatible. The portable ZIP is also available."
           else
             echo "Release already exists; new builds are available as workflow artifacts."
           fi

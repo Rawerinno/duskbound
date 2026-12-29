@@ -793,11 +793,11 @@ body[data-phase=battle] .topbar{background:linear-gradient(90deg,#172c34f2,#1323
 
 /* Colossal combat silhouettes: scale only the paint layer, not the hitboxes.
    Independent scale composes with the idle/impact transform animations. */
-.battle-screen .arena .combatant.player{--actor-magnification:1.55;--actor-anchor:74%}
-.battle-screen .arena .combatant.ally{--actor-magnification:1.54;--actor-anchor:77%}
-.battle-screen .arena .combatant.enemy{--actor-magnification:1.64;--actor-anchor:78%}
-.battle-screen .arena .combatant.elite-foe{--actor-magnification:1.75;--actor-anchor:72%}
-.battle-screen .arena .combatant.regent-foe,.battle-screen .arena .combatant.demon-foe{--actor-magnification:1.8;--actor-anchor:70%}
+.battle-screen .arena .combatant.player{--actor-magnification:1.45;--actor-anchor:74%}
+.battle-screen .arena .combatant.ally{--actor-magnification:1.44;--actor-anchor:77%}
+.battle-screen .arena .combatant.enemy{--actor-magnification:1.53;--actor-anchor:78%}
+.battle-screen .arena .combatant.elite-foe{--actor-magnification:1.63;--actor-anchor:72%}
+.battle-screen .arena .combatant.regent-foe,.battle-screen .arena .combatant.demon-foe{--actor-magnification:1.68;--actor-anchor:70%}
 .battle-screen .arena .combat-sprite,
 .battle-screen .arena:not(.swarm-arena) .enemy .enemy-art,
 .battle-screen .arena.swarm-arena .minion-foe .combat-sprite,
@@ -815,11 +815,11 @@ body[data-phase=battle] .topbar{background:linear-gradient(90deg,#172c34f2,#1323
 .battle-screen .arena .combatant > :is(.intent,h2,.fighter-label,.hp-readout,.statuses){position:relative;z-index:4}
 .battle-screen .arena .combatant > .target-caption{z-index:4}
 .battle-screen .arena .combatant > .floating-effect{z-index:8}
-.battle-screen .arena:not(.swarm-arena)[data-foes="2"] .combatant.enemy{--actor-magnification:1.43}
-.battle-screen .arena:not(.swarm-arena)[data-foes="3"] .combatant.enemy{--actor-magnification:1.36}
-.battle-screen .arena.swarm-arena .combatant.enemy{--actor-magnification:1.36;--actor-anchor:76%}
-.battle-screen .arena.swarm-arena .combatant.minion-foe{--actor-magnification:1.32}
-.battle-screen .arena.swarm-arena .combatant.elite-foe{--actor-magnification:1.46}
+.battle-screen .arena:not(.swarm-arena)[data-foes="2"] .combatant.enemy{--actor-magnification:1.34}
+.battle-screen .arena:not(.swarm-arena)[data-foes="3"] .combatant.enemy{--actor-magnification:1.27}
+.battle-screen .arena.swarm-arena .combatant.enemy{--actor-magnification:1.27;--actor-anchor:76%}
+.battle-screen .arena.swarm-arena .combatant.minion-foe{--actor-magnification:1.23}
+.battle-screen .arena.swarm-arena .combatant.elite-foe{--actor-magnification:1.36}
 @media(min-width:721px){
  .battle-screen .arena{grid-template-columns:minmax(0,.94fr) minmax(12px,.035fr) minmax(0,1.25fr)}
  .battle-screen .arena[data-party="3"][data-foes="1"]{grid-template-columns:minmax(0,1.16fr) minmax(12px,.035fr) minmax(0,1.05fr)}
@@ -827,23 +827,23 @@ body[data-phase=battle] .topbar{background:linear-gradient(90deg,#172c34f2,#1323
  .battle-screen .arena.swarm-arena{grid-template-columns:minmax(0,.82fr) minmax(10px,.025fr) minmax(0,1.4fr)}
  .battle-screen .party-group:not(:has(.ally)) .player{max-width:440px}
  .battle-screen .arena .combatant.ally{height:92%}
- .battle-screen .arena[data-party="3"] .combatant.player{--actor-magnification:1.48}
- .battle-screen .arena[data-party="3"] .combatant.ally{--actor-magnification:1.43}
+ .battle-screen .arena[data-party="3"] .combatant.player{--actor-magnification:1.38}
+ .battle-screen .arena[data-party="3"] .combatant.ally{--actor-magnification:1.34}
  .battle-screen .arena.swarm-arena[data-foes="4"] .foe-group{grid-template-columns:repeat(2,minmax(0,1fr))}
 }
 /* At portrait widths both rows may overspill locally; stay clear of topbar
    controls and leave the cards' shelf and drag targets at their original sizes. */
 @media(max-width:720px) and (orientation:portrait){
- .battle-screen .arena .combatant.player{--actor-magnification:1.38;--actor-anchor:76%}
- .battle-screen .arena .combatant.ally{--actor-magnification:1.30}
- .battle-screen .arena .combatant.enemy{--actor-magnification:1.36}
- .battle-screen .arena .combatant.elite-foe{--actor-magnification:1.42}
- .battle-screen .arena .combatant.regent-foe,.battle-screen .arena .combatant.demon-foe{--actor-magnification:1.48}
- .battle-screen .arena:not(.swarm-arena)[data-foes="2"] .combatant.enemy{--actor-magnification:1.32}
- .battle-screen .arena:not(.swarm-arena)[data-foes="3"] .combatant.enemy{--actor-magnification:1.29}
- .battle-screen .arena.swarm-arena .combatant.enemy{--actor-magnification:1.28}
- .battle-screen .arena.swarm-arena .combatant.minion-foe{--actor-magnification:1.24}
- .battle-screen .arena.swarm-arena .combatant.elite-foe{--actor-magnification:1.34}
+ .battle-screen .arena .combatant.player{--actor-magnification:1.29;--actor-anchor:76%}
+ .battle-screen .arena .combatant.ally{--actor-magnification:1.21}
+ .battle-screen .arena .combatant.enemy{--actor-magnification:1.27}
+ .battle-screen .arena .combatant.elite-foe{--actor-magnification:1.33}
+ .battle-screen .arena .combatant.regent-foe,.battle-screen .arena .combatant.demon-foe{--actor-magnification:1.38}
+ .battle-screen .arena:not(.swarm-arena)[data-foes="2"] .combatant.enemy{--actor-magnification:1.23}
+ .battle-screen .arena:not(.swarm-arena)[data-foes="3"] .combatant.enemy{--actor-magnification:1.20}
+ .battle-screen .arena.swarm-arena .combatant.enemy{--actor-magnification:1.20}
+ .battle-screen .arena.swarm-arena .combatant.minion-foe{--actor-magnification:1.16}
+ .battle-screen .arena.swarm-arena .combatant.elite-foe{--actor-magnification:1.25}
  /* Center each wrapped row, including a hand reduced to only one card. */
  .battle-screen .hand{display:flex;flex-wrap:wrap;justify-content:center;align-content:center;align-items:center;gap:3px}
  .battle-screen .hand-slot{flex:0 0 calc((100% - 12px)/5);height:calc((100% - 3px)/2);width:auto;max-width:none;min-width:0;margin:0}
@@ -934,3 +934,29 @@ body[data-phase=battle] .topbar{background:linear-gradient(90deg,#172c34f2,#1323
 .camp-result-row strong{color:var(--rite-accent);font-weight:850;font-size:15px;white-space:nowrap}
 .camp-result-dismiss{width:min(230px,100%);margin-top:4px;padding:10px 12px}
 @media(max-width:720px){.camp-result-row{font-size:11px;padding:5px 7px}.camp-result-row strong{font-size:13px}}
+
+/* Combat numbers: cost and effects take precedence over rarity, type and labels. */
+.battle-screen .hand-card,.drag-ghost.hand-card{grid-template-rows:auto auto minmax(0,1fr) auto;gap:3px}
+.battle-screen .hand-card .card-top,.drag-ghost.hand-card .card-top{display:flex;justify-content:flex-start;min-height:0}
+.battle-screen .hand-card .cost,.drag-ghost.hand-card .cost{font-size:clamp(16px,1.55vw,24px);font-weight:900;min-width:28px;min-height:25px;padding:3px 6px;transform:none}
+.battle-screen .hand-card .card-effects,.drag-ghost.hand-card .card-effects{gap:4px;padding:3px 1px 5px;align-content:center;align-items:center}
+.battle-screen .hand-card .effect,.drag-ghost.hand-card .effect{padding:5px 6px;column-gap:4px;min-width:0;border-radius:6px;grid-template-columns:auto auto}
+.battle-screen .hand-card .effect-icon,.drag-ghost.hand-card .effect-icon{font-size:clamp(14px,1.5vw,22px)}
+.battle-screen .hand-card .effect-value,.drag-ghost.hand-card .effect-value{font-size:clamp(19px,2.1vw,30px);font-weight:900;line-height:1;color:var(--effect-color,#fff);text-shadow:0 2px 3px #000b}
+.hand-card .effect-label,.hand-card .card-rarity,.hand-card .card-kind,.hand-card .card-type{display:none!important}
+.battle-screen .hand-card h3{font-size:clamp(10px,1.12vw,16px);padding:1px 2px 3px}
+.battle-screen .hand-card .card-effects .wild-key{font-size:clamp(8px,.86vw,12px);padding:2px 4px;line-height:1.12}
+.battle-screen .hand:has(.hand-slot:nth-child(8)) .hand-card .effect{column-gap:2px;padding:4px}
+.battle-screen .hand:has(.hand-slot:nth-child(8)) .hand-card .effect-value{font-size:clamp(15px,1.55vw,23px)}
+.battle-screen .hand:has(.hand-slot:nth-child(8)) .hand-card .effect-icon{font-size:clamp(12px,1.25vw,18px)}
+@media(max-width:720px) and (orientation:portrait){
+ .battle-screen .hand-card,.drag-ghost.hand-card{gap:2px;grid-template-rows:auto auto minmax(0,1fr) auto}
+ .battle-screen .hand-card .cost,.drag-ghost.hand-card .cost{font-size:15px;min-height:18px;min-width:19px;padding:1px 3px}
+ .battle-screen .hand-card .card-effects,.drag-ghost.hand-card .card-effects{gap:2px;padding:1px}
+ .battle-screen .hand-card .effect,.drag-ghost.hand-card .effect{padding:2px 3px;column-gap:2px;min-width:0}
+ .battle-screen .hand-card .effect-icon,.drag-ghost.hand-card .effect-icon{font-size:12px}
+ .battle-screen .hand-card .effect-value,.drag-ghost.hand-card .effect-value{font-size:17px}
+ .battle-screen .hand:has(.hand-slot:nth-child(6)) .hand-card .effect-value{font-size:14px}
+ .battle-screen .hand:has(.hand-slot:nth-child(6)) .hand-card .effect-icon{font-size:10px}
+ .battle-screen .hand-card .card-effects .wild-key{font-size:8px;padding:1px 2px}
+}

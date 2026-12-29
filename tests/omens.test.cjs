@@ -3,35 +3,28 @@ function atEvent(id,choice=0){
  const s=D.createRun("vela",48,42);s.phase=D.LOOMS.some(x=>x.id===id)?"loom":"event";s.event=id;s.room={type:s.phase};s.gold=100;s.hp=40;
  assert.ok(D.chooseEvent(s,choice));return s;
 }
-function battle(s){
- s.phase="map";s.floor=0;s.path=[];s.room=null;s.event=null;s.map[0][0].type="battle";s.demonRng=1234;s.encounterBags={"citadel-lead":["thorn"]};
- assert.ok(D.enter(s,"0-0"));return s.battle;
-}
-test("every ordinary event requires a consequential choice, even with no health or currency to spare",()=>{
- assert.equal(D.EVENTS.length,40);assert.equal(D.OMENS.length,15);
- for(const event of D.EVENTS){
-  const s=D.createRun("vela",32,7);s.phase="event";s.event=event.id;s.room={type:"event"};s.hp=1;s.gold=0;s.deck=s.deck.slice(0,8);
-  assert.ok(event.choices.some((_,i)=>D.canChoose(s,i)),event.id);
-  for(const [i,c] of event.choices.entries()){
-   assert.ok(c.detail.length>0);assert.ok(c.effects.omen||(c.effects.win?.omen&&c.effects.lose?.omen),event.id+" "+i);
-   if(!D.canChoose(s,i))continue;
-   const a=structuredClone(s);assert.ok(D.chooseEvent(a,i));assert.ok(a.omens.length>0);assert.equal(a.phase,"map");assert.ok(a.deck.length>=8);assert.ok(a.hp>0);
-  }
+test("every event has immediate real consequences; no option queues battle effects",()=>{
+ assert.equal(D.EVENTS.length,50);
+ for(const event of [...D.EVENTS,...D.LOOMS])for(const [i,c] of event.choices.entries()){
+  const s=D.createRun("vela",32,7);s.phase=D.LOOMS.includes(event)?"loom":"event";s.event=event.id;s.room={type:s.phase};s.hp=40;s.gold=100;
+  assert.ok(c.detail.length>0);assert.ok(!JSON.stringify(c.effects).includes('"omen"'));assert.ok(D.canChoose(s,i),event.id+" "+i);
+  assert.ok(D.chooseEvent(s,i));assert.ok(!s.omens?.length);assert.ok(s.eventResult.changes.length>0);assert.equal(s.phase,"map");assert.ok(s.deck.length>=8);
  }
 });
-test("Garden pact opens with actual Might and enemy Aegis, expires after three entered battles",()=>{
- const s=atEvent("garden");assert.equal(s.hp,40);assert.equal(s.deck.filter(c=>c.up).length,2);assert.deepEqual(s.omens,[{id:"glass-blood",remaining:3}]);
- for(let i=0;i<3;i++){const b=battle(s);assert.equal(b.might,4);assert.ok(b.enemies.every(e=>e.aegis===1));assert.deepEqual(b.omenNames,["glass-blood"]);assert.equal(s.omens[0]?.remaining??0,2-i);}
- const b=battle(s);assert.equal(b.might,0);assert.ok(b.enemies.every(e=>e.aegis===0));assert.deepEqual(b.omenNames,[]);
+test("legacy pending battle pacts are retired without changing the saved deck or health",()=>{
+ const s=D.createRun("vela",42,7);s.version="0.11.0";s.omens=[{id:"glass-blood",remaining:3}];const deck=structuredClone(s.deck),hp=s.hp;D.migrateSave(s);assert.equal(s.omens,undefined);assert.deepEqual(s.deck,deck);assert.equal(s.hp,hp);
+ s.demonRng=1234;s.map[0][0].type="battle";assert.ok(D.enter(s,"0-0"));assert.ok(!s.battle.omenNames);assert.equal(s.battle.might,0);assert.ok(s.battle.enemies.every(e=>e.aegis===0));
 });
-test("Omens alter the real hand, energy, enemy statuses, minion encounters and temporary cards",()=>{
- let s=D.createRun("vela",42,7);s.omens=[{id:"hollow-hand",remaining:2}];let b=battle(s);assert.equal(b.energy,4);assert.equal(D.energyCapacity(s),4);assert.equal(b.hand.length,3);b.enemies[0].pattern=[["guard",1]];D.endTurn(s);assert.equal(b.hand.length,3);assert.equal(b.energy,4);
- s=D.createRun("vela",42,7);s.omens=[{id:"worm-crown",remaining:1},{id:"ash-fever",remaining:1}];b=battle(s);assert.equal(b.enemies.length,2);assert.equal(b.enemies[1].rank,"minion");assert.equal(b.might,2);assert.equal(b.energy,5);assert.equal(b.chill,5);assert.ok(b.enemies.every(e=>e.burn===8));
- s=D.createRun("vela",42,7);s.omens=[{id:"star-thief",remaining:2},{id:"broken-clock",remaining:2}];const deck=structuredClone(s.deck);b=battle(s);assert.equal(b.hand.filter(c=>c.temporary).length,2);assert.deepEqual(s.deck,deck);assert.equal(b.energy,6);b.enemies[0].pattern=[["guard",1]];D.endTurn(s);assert.equal(b.energy,2);
+test("new events trade, transform, copy and burden the permanent deck",()=>{
+ const a=atEvent("waxlibrary",0);assert.equal(a.deck.length,13);assert.equal(a.eventResult.items.length,3);assert.ok(a.eventResult.items.every(c=>c.kind==="card"&&D.CARDS[c.card.id].rarity==="uncommon"&&c.card.up));
+ const b=atEvent("waxlibrary",1);assert.equal(b.deck.length,14);assert.ok(b.deck.some(c=>c.id==="blackseal"));assert.equal(b.eventResult.items.filter(c=>c.kind==="card"&&c.card.up).length,2);
+ const c=atEvent("masktailor",1);assert.equal(c.deck.length,17);assert.ok(c.deck.some(x=>x.id==="clingecho"));assert.equal(new Set(c.deck.map(x=>x.uid)).size,c.deck.length);
+ const d=atEvent("glasswhale",0);assert.equal(d.relics.length,2);assert.equal(d.deck.filter(c=>c.id==="blackseal").length,2);
 });
-test("deck transformation, duplication, potion exchange and pact persistence are real",()=>{
- const s=atEvent("smith",0);assert.equal(s.deck.length,13);assert.equal(s.eventResult.items.length,3);assert.ok(s.eventResult.items.every(c=>c.kind==="card"&&D.CARDS[c.card.id].rarity==="uncommon"));
- const clone=atEvent("smith",2);assert.equal(clone.deck.length,15);assert.equal(clone.eventResult.items.length,2);assert.equal(new Set(clone.deck.map(c=>c.uid)).size,15);
- const pot=atEvent("storm",1);assert.equal(pot.potions.filter(Boolean).length,2);
- const b=battle(clone);const saved=structuredClone(clone),m=D.migrateSave(saved);assert.deepEqual(m.omens,clone.omens);assert.deepEqual(m.battle.omenNames,b.omenNames);
+test("elite relic is immediately secured, and survives skipping the card and migration",()=>{
+ for(let seed=1;seed<20;seed++){
+  const s=D.createRun("vela",seed,1);s.demonRng=1234;s.map[0][0].type="elite";assert.ok(D.enter(s,"0-0"));s.battle.enemies[0].hp=1;s.battle.enemies[0].block=0;s.battle.hand=[{id:"cleave",uid:999}];assert.ok(D.play(s,999,"e0"));
+  const id=s.reward.relic;assert.ok(id&&s.reward.relicClaimed&&s.relics.includes(id));assert.equal(s.eventResult.items[0].id,id);const n=s.relics.length;
+  assert.ok(D.migrateSave(s));assert.ok(D.reward(s));assert.equal(s.relics.length,n);assert.ok(s.relics.includes(id));
+ }
 });

@@ -1,6 +1,6 @@
 # Duskbound: Citadel of Embers
 
-**v0.11.0 — Colossal Combat**
+**v0.12.0 — Clarity and Consequence**
 
 An original single-player fantasy roguelike deckbuilder built in HTML, CSS and JavaScript. No server, dependency installation, account, LLM or network connection is required to play.
 
@@ -12,13 +12,20 @@ An original single-player fantasy roguelike deckbuilder built in HTML, CSS and J
 
 **Portable:** Extract the ZIP and open `index.html`, or clone this repository. Run `python launch.py` from the source directory to launch the same local game.
 
+## Clarity and Consequence
+
+- Combat cards prioritize clear, large effect numbers, icons and Aether cost. Rarity and targeting labels remain available outside combat; card descriptions are available on hover.
+- Elite rooms automatically secure a non-owned relic at victory, with an acquisition reveal even if the card is skipped.
+- 50 events, immediate deck transformations, upgraded cards, exchanged potions, sacrifices and three event-exclusive burden cards. No future battle pacts; queued legacy pacts are retired.
+- Combat actors remain enlarged but are slightly shorter.
+
 ## Colossal Combat
 
 - Playing a card keeps the surviving hand visible and smoothly recenters the fan; only newly drawn cards receive a deal animation.
 - Champions, companions and every enemy silhouette are enlarged, with artwork allowed to extend beyond the combatant frame while health, intentions and card targets remain accessible.
-- All 30 ordinary events rewritten, 10 new events, and the five rare chambers refreshed. Choices alter your deck or apply one of 15 multi-battle pacts (both boons and dangers); no empty pass choices.
+- All ordinary events and five rare chambers offer consequential immediate choices; no empty pass choices.
 - Sanctum rites use illustrated options and a result popup that shows the exact recovery, upgrade, removal, maximum HP increase or revived companion.
-- The 57-foe bestiary, 200 cards, 124 relics and existing saves are retained.
+- The 57-foe bestiary, 203 cards, 124 relics and existing saves are retained.
 
 ## Menagerie of Dread
 
@@ -29,10 +36,10 @@ An original single-player fantasy roguelike deckbuilder built in HTML, CSS and J
 ## Campaign
 
 - Six playable champions: Vela the Brasswarden, Orren the Glass Oracle, Nymm the Thornspeaker, Irix the Moth Saint, Brann the Iron Kiln and Selka the Red Apothecary. Each has a 13-card starting deck, unique playstyle and signature passive.
-- 200 original cards, including 90 champion-exclusive additions and 57 different foes: 27 ordinary enemies, 19 elite monsters, five Regents, five summoned minions and Vharak the Rift Tyrant. A seeded encounter bag rotates ordinary lead monsters without repeats until the roster is exhausted. Regents enrage below half HP.
+- 203 original cards, including 90 champion-exclusive additions and 57 different foes: 27 ordinary enemies, 19 elite monsters, five Regents, five summoned minions and Vharak the Rift Tyrant. A seeded encounter bag rotates ordinary lead monsters without repeats until the roster is exhausted. Regents enrage below half HP.
 - 55 new universal cards: Aether debt, retained cards, exhaust, scaling multihits, Guard conversion, status harvest, execution, piercing, gold gambles and more. The Rat Duchess begins with five rats; the Bellfounder and Furnace Sovereign summon Kilnlings, the Bone Conductor taxes next-turn Aether, and the Ten-Metre King swings across the entire party. Act HP multipliers: 1.00/1.10/1.20/1.32/1.45; attack multipliers: 1.00/1.08/1.16/1.25/1.35, on top of the original base stats and floor scale.
 - Five distinct acts with sixteen stages each (80 route chambers in a full expedition), three opening chambers per act, irregular branching routes and a unique Regent at each summit. Each numeric or text seed reproduces map topology, events, encounters and rewards for the same decisions. Leave the seed empty for a new randomized run or use the reroll button.
-- Eight room types: Chamber, Event, Elite, Sanctum, Bazaar, Relic Vault, Eclipse Loom and Regent. One unique rare chamber appears on each map, with a different thematic event in each act. Forty act-specific branching events with no pass options, deck transformations, duplicated cards, potion exchanges, upgrades, relics and 15 battle-altering pacts. Acquired cards and relics are shown in dismissible, saved item reveals.
+- Eight room types: Chamber, Event, Elite, Sanctum, Bazaar, Relic Vault, Eclipse Loom and Regent. One unique rare chamber appears on each map, with a different thematic event in each act. Fifty act-specific branching events with no pass options, deck transformations, duplicated cards, potion exchanges, upgrades, relics and burden cards. Acquired cards and relics are shown in dismissible, saved item reveals.
 - **Rift invasion**: independent seeded 3% chance on entering any non-Regent chamber. Vharak replaces the room, scales by act and stage, changes attacks at half HP, and is immune to execution. Survive to claim 120+ embers, 18% maximum HP healing, an unowned rare relic (if available), a guaranteed potion and one of three upgraded rare cards. Map nodes retain their rift mark after victory; Regents are never replaced.
 - **Combat polish**: per-impact HP and Guard snapshots, animated HP gauges, target-directed attack movement, particles, critical vitality, mitigation indicators, high-contrast color-coded intents and numbers, refreshed Aether and card HUD, and a distinct demonic arrival with a custom original sprite and softer audio cues. Reduced-motion mode is supported.
 - Start alone. Two companion contracts drawn independently from 12 objectives and revealed only after beginning the expedition; earn up to two of four original companions by completing them. Track progress on the map or in Contracts. Each contract has two demanding objectives, both of which must be fulfilled; earned companions join at the beginning of the next battle, never during the current one. Living companions retain their exact health between fights and can be healed by cards or Sanctums. If a companion falls, it remains unavailable until you choose Rekindle at a Sanctum, reviving it at half maximum HP.
