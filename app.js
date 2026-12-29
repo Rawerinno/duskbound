@@ -3,7 +3,7 @@
 const S=window.DuskSound||{play(){},enabled(){return false},setEnabled(){}},D=Duskbound, $=id=>document.getElementById(id), app=$("app");
 const el=(tag,cls="",text="")=>{const n=document.createElement(tag);if(cls)n.className=cls;if(text)n.textContent=text;return n};
 const button=(text,cls,fn)=>{const n=el("button",cls,text);n.type="button";n.onclick=fn;return n};
-let selected=0,run=null,view="select",upgradeMode=false,flashTimer=null,animating=false,mapObserver=null,drag=null,suppressClickUntil=0,seedDraft="";
+let selected=0,run=null,view="select",upgradeMode=false,flashTimer=null,animating=false,mapObserver=null,drag=null,suppressClickUntil=0,seedDraft="",relicRushDraft=false;
 const saved=()=>{try{const s=JSON.parse(localStorage.getItem("duskbound-run"));return D.migrateSave(s)}catch(_){return null}};
 const save=()=>{try{if(run)localStorage.setItem("duskbound-run",JSON.stringify(run));}catch(_){}};
 const art=(index,cls="")=>{let n=el("div","art "+cls);n.style.setProperty("--ax",((index%4)*100/3)+"%");n.style.setProperty("--ay",(Math.floor(index/4)*100/3)+"%");n.dataset.art=index;if(window.DUSK_ART?.tiles?.[index]){n.style.backgroundImage="url("+window.DUSK_ART.tiles[index]+")";n.style.backgroundSize="cover";n.style.backgroundPosition="center"}return n};
@@ -33,15 +33,63 @@ function actTrail(){
  const t=el("div","act-trail");t.setAttribute("aria-label","Campaign progress");
  D.ACTS.forEach((act,i)=>{const done=run.regentsDefeated?.includes(act.regent.id),n=el("span","act-pip"+(done?" conquered":i===run.act?" current":""),done?"✓":romans[i]);n.title=act.name+" · "+act.regent.name+(done?" defeated":i===run.act?" · Current act":"");n.style.setProperty("--act-color",act.color);t.append(n);});return t;
 }
-function showRelics(){if(animating)return;pagedList("Relics · "+run.relics.length,run.relics,pageSize(),id=>{
- const r=D.RELICS.find(x=>x.id===id),n=el("article","relic-detail "+relicTier(r));n.append(relicArt(id,"relic-detail-art"),el("h3","",r.name),el("p","",r.text));return n;
- },"relic-library");}
-function relicRail(){
- const rail=el("div","relic-rail"),open=button("◇ "+run.relics.length,"relic-open",showRelics);open.title="View all collected relics";open.setAttribute("aria-label","View all "+run.relics.length+" relics");
- const list=el("div","relic-rail-items");list.tabIndex=0;list.setAttribute("aria-label","Collected relics");
- for(const id of run.relics){const r=D.RELICS.find(x=>x.id===id);if(!r)continue;const n=button("","rail-relic "+relicTier(r),showRelics);n.dataset.tip=r.name+" — "+r.text;n.setAttribute("aria-label",n.dataset.tip);n.dataset.relic=id;n.append(relicArt(id,"rail-relic-art"));list.append(n);}
- rail.append(open,list);return rail;
+const relicRailState=new WeakMap();
+function relicState(){
+ let state=relicRailState.get(run);if(!state){state={ids:new Set(run.relics),offset:0,fresh:new Map()};relicRailState.set(run,state);}
+ for(const id of run.relics)if(!state.ids.has(id)){state.ids.add(id);state.fresh.set(id,performance.now()+5000);}
+ for(const [id,expires] of state.fresh)if(expires<performance.now())state.fresh.delete(id);
+ return state;
 }
+const relicTierLabel=r=>{const tier=relicTier(r);return tier.charAt(0).toUpperCase()+tier.slice(1);};
+function showRelicDetail(id){
+ if(animating)return;hideTip();const r=D.RELICS.find(x=>x.id===id);if(!r)return;
+ const wrap=el("div","relic-inspect "+relicTier(r)),owned=run.relics.includes(id);
+ wrap.append(relicArt(id,"relic-inspect-art"),el("span","relic-tier-tag",relicTierLabel(r)+(owned?" · Collected":" · Not yet collected")),el("h3","",r.name),el("p","",r.text));
+ wrap.append(button("Browse relics","ghost relic-back",showRelics));
+ openModal(r.name,wrap);
+}
+function showRelics(){
+ if(animating)return;hideTip();
+ let mode="collected",rarity="all",query="",current=0;
+ const wrap=el("div","relic-browser"),tools=el("div","relic-browser-tools"),scope=el("div","relic-scopes"),search=el("input","relic-search"),tiers=el("select","relic-rarity-filter"),results=el("div","relic-browser-results");
+ const collected=button("Collected · "+run.relics.length,"ghost relic-collection-toggle",()=>{mode="collected";current=0;draw()}),almanac=button("Almanac · "+D.RELICS.length,"ghost relic-almanac-toggle",()=>{mode="all";current=0;draw()});
+ scope.append(collected,almanac);search.type="search";search.placeholder="Search name or effect";search.setAttribute("aria-label","Search relics");search.addEventListener("input",()=>{query=search.value.trim().toLowerCase();current=0;draw()});
+ tiers.setAttribute("aria-label","Filter relic rarity");for(const [id,label] of [["all","All rarities"],["common","Common"],["uncommon","Uncommon"],["rare","Rare"],["legendary","Legendary"]]){const opt=el("option","",label);opt.value=id;tiers.append(opt);}tiers.addEventListener("change",()=>{rarity=tiers.value;current=0;draw()});
+ tools.append(scope,search,tiers);wrap.append(tools,results);
+ function draw(){
+  collected.setAttribute("aria-pressed",String(mode==="collected"));almanac.setAttribute("aria-pressed",String(mode==="all"));
+  const owned=new Set(run.relics),source=mode==="collected"?run.relics.map(id=>D.RELICS.find(r=>r.id===id)).filter(Boolean):D.RELICS;
+  const items=source.filter(r=>(rarity==="all"||relicTier(r)===rarity)&&(!query||(r.name+" "+r.text).toLowerCase().includes(query)));
+  const size=pageSize(),pages=Math.max(1,Math.ceil(items.length/size));current=Math.min(current,pages-1);const grid=el("div","relic-library");
+  for(const r of items.slice(current*size,(current+1)*size)){
+   const tile=button("","relic-detail "+relicTier(r),()=>showRelicDetail(r.id));tile.dataset.relic=r.id;tile.setAttribute("aria-label",r.name+" — "+r.text+(owned.has(r.id)?" · Collected":" · Not collected"));
+   tile.append(relicArt(r.id,"relic-detail-art"),el("span","relic-tier-tag",relicTierLabel(r)+(mode==="all"&&owned.has(r.id)?" · ✓":"")),el("h3","",r.name),el("p","",r.text));grid.append(tile);
+  }
+  if(!items.length)grid.append(el("p","muted relic-empty",mode==="collected"&&!run.relics.length?"No relics collected yet.":"No relics match these filters."));
+  results.replaceChildren(grid);
+  if(pages>1){const pager=el("div","pagination"),prev=button("‹","ghost",()=>{current--;draw()}),next=button("›","ghost",()=>{current++;draw()});prev.disabled=current===0;next.disabled=current===pages-1;pager.append(prev,el("span","",String(current+1)+" / "+pages+" · "+items.length+" relics"),next);results.append(pager);}
+ }
+ draw();openModal("Relics · "+run.relics.length,wrap);
+}
+function relicRail(){
+ const state=relicState(),rail=el("div","relic-rail"),open=button("◇ "+run.relics.length,"relic-open",showRelics);open.title="View all collected relics";open.setAttribute("aria-label","View all "+run.relics.length+" relics");
+ const track=el("div","relic-track"),list=el("div","relic-rail-items");list.tabIndex=0;list.setAttribute("aria-label","Collected relics; scroll to see more");
+ const prev=button("‹","relic-nav relic-prev",()=>list.scrollBy({left:-Math.max(90,list.clientWidth*.75),behavior:matchMedia("(prefers-reduced-motion: reduce)").matches?"auto":"smooth"})),next=button("›","relic-nav relic-next",()=>list.scrollBy({left:Math.max(90,list.clientWidth*.75),behavior:matchMedia("(prefers-reduced-motion: reduce)").matches?"auto":"smooth"}));
+ prev.setAttribute("aria-label","Scroll relics left");next.setAttribute("aria-label","Scroll relics right");
+ for(const id of run.relics){const r=D.RELICS.find(x=>x.id===id);if(!r)continue;const n=button("","rail-relic "+relicTier(r),()=>showRelicDetail(id));n.dataset.tip=r.name+" · "+relicTierLabel(r)+"\n"+r.text;n.setAttribute("aria-label",n.dataset.tip);n.dataset.relic=id;n.append(relicArt(id,"rail-relic-art"));
+  if(state.fresh.has(id)){n.classList.add("relic-fresh");n.dataset.tip+="\nNewly acquired";setTimeout(()=>n.classList.remove("relic-fresh"),Math.max(0,state.fresh.get(id)-performance.now()));}
+  list.append(n);
+ }
+ const syncNav=()=>{const overflow=list.scrollWidth>list.clientWidth+2;track.classList.toggle("overflowing",overflow);prev.disabled=list.scrollLeft<2;next.disabled=list.scrollLeft+list.clientWidth>=list.scrollWidth-2;};
+ list.addEventListener("scroll",()=>{state.offset=list.scrollLeft;syncNav();},{passive:true});
+ list.addEventListener("wheel",e=>{if(list.scrollWidth>list.clientWidth+2&&Math.abs(e.deltaY)>Math.abs(e.deltaX)){e.preventDefault();list.scrollLeft+=e.deltaY;}},{passive:false});
+ list.addEventListener("keydown",e=>{if(e.key==="ArrowLeft"||e.key==="ArrowRight"){e.preventDefault();list.scrollLeft+=e.key==="ArrowLeft"?-80:80;}});
+ track.append(list,prev,next);rail.append(open,track);
+ requestAnimationFrame(()=>{if(!rail.isConnected)return;list.scrollLeft=state.offset;syncNav();});
+ track._syncNav=syncNav;
+ return rail;
+}
+window.addEventListener("resize",()=>document.querySelectorAll(".relic-track").forEach(track=>track._syncNav?.()));
 function potionArt(id,cls=""){
  const img=el("img","potion-art "+cls);const uri=window.DUSK_POTION_ART?.[id];
  if(uri){img.src=uri;img.alt="";img.draggable=false;return img;}
@@ -158,11 +206,15 @@ function renderSelect(){
  detail.append(dl,el("p","passive",h.passive));
  const previews=el("div","signature-cards");for(const id of [...new Set(h.deck)].slice(-3)){const c=D.CARDS[id],n=el("div","signature-card");n.append(cardArt(id,c.art),el("span","",c.name));previews.append(n);}detail.append(previews);
  const seedBox=el("div","seed-panel"),seedLabel=el("label","","WORLD SEED");seedLabel.htmlFor="seed-input";const seed=el("input","seed-input");seed.id="seed-input";seed.placeholder="Random world";seed.maxLength=32;seed.value=seedDraft;seed.setAttribute("aria-label","World seed");seed.addEventListener("input",()=>seedDraft=seed.value);const random=button("⟳","ghost seed-random",()=>{seedDraft=String(crypto.getRandomValues(new Uint32Array(1))[0]);seed.value=seedDraft;S.play("select")});random.title="Generate new seed";seedBox.append(seedLabel,seed,random);detail.append(seedBox);
- const pledge=el("div","solo-pledge");pledge.append(el("span","","✧"),el("span","","Your contracts are revealed after you begin."));detail.append(pledge);
- const start=button("BEGIN EXPEDITION  ↗","primary start",()=>{const old=saved();if(old&&old.phase!=="victory"&&old.phase!=="defeat"){const b=el("div","confirm");b.append(el("p","","A saved expedition exists. Starting over replaces it."),button("Start a new expedition","primary",()=>{$("modal").close();begin(h.id)}));openModal("Begin anew?",b);}else begin(h.id)});detail.append(start);
+ const pledge=el("label","solo-pledge relic-rush-option"),rush=el("input");rush.type="checkbox";rush.id="relic-rush";rush.checked=relicRushDraft;rush.setAttribute("aria-label","Relic Rush");rush.addEventListener("change",()=>{relicRushDraft=rush.checked;S.play("select")});pledge.append(rush,el("strong","","Relic Rush"),el("small","","Starter relic · 35% chamber drops"));pledge.title="Optional mode: begin with one new relic. Normal chambers have a 35% relic drop chance instead of 12%.";detail.append(pledge);
+ const start=button("BEGIN EXPEDITION  ↗","primary start",()=>{const old=saved();if(old&&old.phase!=="victory"&&old.phase!=="defeat"){const b=el("div","confirm");b.append(el("p","","A saved expedition exists. Starting over replaces it."),button("Start a new expedition","primary",()=>{$("modal").addEventListener("close",()=>begin(h.id),{once:true});$("modal").close()}));openModal("Begin anew?",b);}else begin(h.id)});detail.append(start);
  const old=saved();if(old&&old.phase!=="victory"&&old.phase!=="defeat")detail.append(button("Continue saved expedition · "+D.hero(old).name,"ghost continue",()=>{run=old;view="run";render()}));right.append(detail);board.append(stage,right);page.append(board);app.append(page);
 }
-function begin(id){run=D.createRun(id,seedDraft.trim()||crypto.getRandomValues(new Uint32Array(1))[0],crypto.getRandomValues(new Uint32Array(1))[0]);S.play("room");view="run";upgradeMode=false;update()}
+function begin(id){
+ run=D.createRun(id,seedDraft.trim()||crypto.getRandomValues(new Uint32Array(1))[0],crypto.getRandomValues(new Uint32Array(1))[0]);relicState();
+ if(relicRushDraft&&D.enableRelicRush){D.enableRelicRush(run);const granted=run.relics.at(-1),r=D.RELICS.find(x=>x.id===granted);if(r)run.eventResult={name:"Relic Rush",choice:"Expedition blessing",items:[{kind:"relic",id:granted}],details:[{label:"Relic acquired",before:"—",after:r.name}],changes:[]};}
+ S.play("room");view="run";upgradeMode=false;update()
+}
 function heading(kicker,title,sub){const x=el("div","screen-heading");x.append(el("span","eyebrow",kicker),el("h1","",title),el("p","",sub));return x;}
 function questPanel(modal=false){
  const wrap=el("div","quest-panel"+(modal?" quest-modal":""));if(!modal)wrap.append(el("h3","","Companion contracts"));
@@ -229,14 +281,32 @@ function effectBadge(k,value,cls="effect",showLabel=false,tooltip=""){
  const [glyph,label]=effectInfo[k]||["✧",k],n=el("span",cls+" "+k),icon=el("span","effect-icon",glyph);
  icon.setAttribute("aria-hidden","true");n.append(icon,el("strong","effect-value",String(value)));if(showLabel)n.append(el("small","effect-label",label));n.dataset.tip=descriptionFor(k,value);n.setAttribute("aria-label",(tooltip||label+" "+value)+". "+(effectHelp[k]||""));if(cls==="status"){n.tabIndex=0;n.setAttribute("aria-describedby","status-tooltip");n.addEventListener("pointerenter",()=>showTip(n));}return n;
 }
+function combatCardPreview(c,data){
+ const b=run?.battle,e=data.effects;if(!b)return null;
+ const discard=(e.perDiscard||0)*b.discard.length,guard=e.block?e.block+discard:0;
+ const remaining=Math.max(0,b.hand.length-(b.hand.some(x=>x.uid===c.uid)?1:0));
+ let extra=(e.perHand||0)*remaining+(e.block?0:discard)+(e.perFoe||0)*b.enemies.filter(x=>x.hp>0).length+(e.perMissing||0)*Math.floor((run.maxHp-run.hp)/10)+(b.growth?.[c.uid]||0);
+ if(e.guardStrike)extra+=(b.block+guard)*e.guardStrike;
+ if(e.spendEnergy)extra+=Math.max(0,b.energy-data.cost+(e.energy||0))*e.spendEnergy;
+ const later=e.damage?Math.max(0,e.damage+extra+(b.might||0)):0,damage=Math.max(0,later-(b.chill||0));
+ const lines=[];if(e.damage){
+  lines.push("Current damage: "+damage+((e.hits||1)>1?(damage===later?" × "+e.hits:" first hit, "+later+" × "+(e.hits-1)+" later"):"")+" before target modifiers."+(e.all?" All enemies.":""));
+  if(extra||b.might||b.chill)lines.push("Base "+e.damage+(extra?" "+(extra>0?"+":"")+extra+" scaling":"")+(b.might?" +"+b.might+" Might":"")+(b.chill?" −"+b.chill+" Chill":"")+".");
+ }
+ if(e.block)lines.push("Current Guard: "+guard+".");
+ return {damage,guard,lines};
+}
 function renderCard(c,onClick,preview=false){
  const id=typeof c==="string"?c:c.id,data=typeof c==="string"?D.CARDS[c]:D.cardData(c),n=el(onClick?"button":"article","card "+data.type.toLowerCase()+" "+data.rarity+(preview?" preview":""));
  if(onClick){n.type="button";n.onclick=onClick;}
- n.title=data.name+" — "+data.text+(data.hero?" · "+D.HEROES.find(h=>h.id===data.hero)?.name+" exclusive":"");n.setAttribute("aria-label",data.name+", "+data.cost+" Aether. "+data.text);
+ const live=run?.phase==="battle"&&typeof c!=="string"&&onClick&&!preview,values=live?combatCardPreview(c,data):null,notes=values?.lines.join("\n")||"";
+ n.title=data.name+" — "+data.text+(data.hero?" · "+D.HEROES.find(h=>h.id===data.hero)?.name+" exclusive":"")+(notes?"\n"+notes:"");n.setAttribute("aria-label",data.name+", "+data.cost+" Aether. "+data.text+(notes?" "+notes:""));
  const top=el("div","card-top");top.append(el("span","cost",String(data.cost)),el("span","card-rarity",(data.hero?"◆ ":"")+data.rarity.toUpperCase()),el("span","card-kind",data.type==="Strike"?"⚔":data.type==="Guard"?"⛨":"◇"));n.append(top,cardArt(id,data.art,"card-art"),el("h3","",data.name));
  const effects=el("div","card-effects");for(const [k,[icon,label]] of Object.entries(effectInfo))if(data.effects[k]){
-  const live=run?.phase==="battle"&&typeof c!=="string"&&onClick&&!preview,bonus=live&&k==="damage"?(run.battle.might||0):0,amount=Math.max(0,data.effects[k]+(bonus||0)-(live&&k==="damage"?(run.battle.chill||0):0));
-  effects.append(effectBadge(k,amount,"effect",true,label+" "+amount+(bonus?" (includes "+bonus+" bonus)":"")+(data.effects.all&&["damage","poison","burn","weak","vulnerable","mark","chill"].includes(k)?" · all enemies":"")));
+  const amount=values&&k==="damage"?values.damage:values&&k==="block"?values.guard:data.effects[k],badge=effectBadge(k,amount,"effect",true,label+" "+amount+(data.effects.all&&["damage","poison","burn","weak","vulnerable","mark","chill"].includes(k)?" · all enemies":""));
+  if(values&&["damage","block"].includes(k)){
+   if(amount!==data.effects[k])badge.classList.add(amount>data.effects[k]?"live-boosted":"live-weakened");badge.dataset.tip+="\n"+notes;
+  }effects.append(badge);
  }n.append(effects);
  if(data.wild){
   n.classList.add("wild-card");const e=data.effects,shorts=[
@@ -252,7 +322,7 @@ function renderCard(c,onClick,preview=false){
 }
 // Keep the combat hand keyed by card UID. Only the cards actually entering the
 // hand are dealt; surviving cards retain their buttons, artwork and listeners.
-function handStats(c){return [c.id,!!c.up,run.battle.might||0,run.battle.chill||0].join("|");}
+function handStats(c){const values=combatCardPreview(c,D.cardData(c));return [c.id,!!c.up,values?.damage,values?.guard,values?.lines.join(";")].join("|");}
 function createHandSlot(c,i){
  const card=renderCard(c,()=>{});card.classList.add("hand-card","hand-entering");card.style.setProperty("--card-order",i);
  card.querySelector(".card-rarity")?.remove();card.querySelector(".card-kind")?.remove();card.querySelector(".card-type")?.remove();
@@ -555,7 +625,7 @@ function renderShop(){
 }
 function renderCache(){app.className="room-screen";const r=D.RELICS.find(r=>r.id===run.cache);app.append(heading("RELIC VAULT","Something lost returns","Ancient power stirs in the chamber."));const n=el("div","relic-panel");n.append(r?relicArt(r.id,"vault-relic-art"):el("span","relic-icon","◇"),el("h2","",r?.name||"Ember reserve"),el("p","",r?.text||"+30 embers."),button("Claim treasure","primary",()=>{D.claim(run);S.play("reward");update()}));app.append(n);}
 function renderEnd(){app.className="room-screen";const won=run.phase==="victory";app.append(heading(won?"THE DAWN RETURNS":"THE DARKNESS CLAIMS YOU",won?"The five thrones are yours":"Your flame fades",won?"You defeated all five Regents.":"Regents defeated: "+(run.regentsDefeated?.length||0)+" / 5"));const n=el("div","relic-panel");n.append(art(D.hero(run).art,"end-portrait"),el("h2","",D.hero(run).name),actTrail(),el("p","",run.victories+" encounters won · "+run.deck.length+" cards · "+run.relics.length+" relics"),button("Choose another champion","primary",()=>{view="select";render()}));app.append(n);}
-function render(){hideTip();clearDrag();document.body.dataset.phase=view==="select"?"select":run?.phase||"select";document.documentElement.style.setProperty("--act-color",run&&view!=="select"?D.actData(run).color:"#e5b583");if(mapObserver){mapObserver.disconnect();mapObserver=null;}renderTopbar();if(view!=="run"||run?.phase!=="battle"||app.querySelector(".battle-shelf")?._battle!==run.battle)app.replaceChildren();if(view==="select"||!run){document.documentElement.style.removeProperty("--room-scene");renderSelect();return;}const screens={map:renderMap,battle:renderBattle,reward:renderReward,regent:renderRegent,camp:renderCamp,shop:renderShop,cache:renderCache,event:renderEvent,loom:renderEvent,victory:renderEnd,defeat:renderEnd};screens[run.phase]?.();if(window.DUSK_ROOM_ART){const room=run.phase==="map"?"map":run.phase==="battle"?run.room?.type:run.phase;const actScene=window.DUSK_ACT_ART?.[D.actData(run).id],uri=room==="event"||room==="loom"?window.DUSK_CARD_ART?.[D.eventData(run)?.art]||actScene||window.DUSK_WORLD_ART:actScene||(["battle","elite","boss","regent"].includes(room)?window.DUSK_WORLD_ART||window.DUSK_ROOM_ART[room]:window.DUSK_ROOM_ART[room]);if(uri)document.documentElement.style.setProperty("--room-scene","url("+uri+")");else document.documentElement.style.removeProperty("--room-scene");}revealEventItem();revealCampResult();}
+function render(){hideTip();clearDrag();document.body.dataset.phase=view==="select"?"select":run?.phase||"select";document.documentElement.style.setProperty("--act-color",run&&view!=="select"?D.actData(run).color:"#e5b583");if(mapObserver){mapObserver.disconnect();mapObserver=null;}renderTopbar();if(view==="run"&&run)relicState();if(view!=="run"||run?.phase!=="battle"||app.querySelector(".battle-shelf")?._battle!==run.battle)app.replaceChildren();if(view==="select"||!run){document.documentElement.style.removeProperty("--room-scene");renderSelect();return;}const screens={map:renderMap,battle:renderBattle,reward:renderReward,regent:renderRegent,camp:renderCamp,shop:renderShop,cache:renderCache,event:renderEvent,loom:renderEvent,victory:renderEnd,defeat:renderEnd};screens[run.phase]?.();if(window.DUSK_ROOM_ART){const room=run.phase==="map"?"map":run.phase==="battle"?run.room?.type:run.phase;const actScene=window.DUSK_ACT_ART?.[D.actData(run).id],uri=room==="event"||room==="loom"?window.DUSK_CARD_ART?.[D.eventData(run)?.art]||actScene||window.DUSK_WORLD_ART:actScene||(["battle","elite","boss","regent"].includes(room)?window.DUSK_WORLD_ART||window.DUSK_ROOM_ART[room]:window.DUSK_ROOM_ART[room]);if(uri)document.documentElement.style.setProperty("--room-scene","url("+uri+")");else document.documentElement.style.removeProperty("--room-scene");}revealEventItem();revealCampResult();}
 document.addEventListener("keydown",e=>{if(view!=="run"||run?.phase!=="battle"||$("modal").open||e.repeat||["INPUT","TEXTAREA"].includes(document.activeElement?.tagName))return;if(e.code==="Space"){if(document.activeElement?.tagName==="BUTTON")return;e.preventDefault();endTurn();}});
 render();
 

@@ -1,8 +1,15 @@
 # Duskbound: Citadel of Embers
 
-**v0.13.0 — Nightfall Menagerie**
+**v0.14.0 — Curious Contraptions**
 
 An original single-player fantasy roguelike deckbuilder built in HTML, CSS and JavaScript. No server, dependency installation, account, LLM or network connection is required to play.
+
+### Curious Contraptions (v0.14.0)
+
+- 50 new collectable relics, for a total of 174. Discover relic-driven builds around Strike, Guard and Skill cards, afflictions, long card chains, potions, critical turns and elite victories.
+- Each new relic has its own original illustrated inventory icon. The battle HUD and expedition view make owned relics easier to inspect.
+- Optional Relic Rush is selected before starting a new expedition, only for players who want to experiment more freely with the new collection. Normal campaign rules remain unchanged.
+- Existing saves remain compatible; their route, deck, acquired relics and other state are preserved.
 
 ### Nightfall Menagerie (v0.13.0)
 - 72 new champion-exclusive discoveries (12 each), bringing the deck catalogue to 275 cards. Original existing illustrations are reused by the new cards.

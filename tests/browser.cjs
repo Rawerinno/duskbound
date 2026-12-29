@@ -94,7 +94,7 @@ async function inspectWatchedHand(page,{moves=false}={}){
  await fits(page,".hero-tile,.start,.champion-stage,.seed-input");fs.mkdirSync(path.join(root,"test-artifacts"),{recursive:true});await page.screenshot({path:path.join(root,"test-artifacts","champions-desktop.png")});
  await page.getByRole("button",{name:"Nymm — The Thornspeaker"}).click();assert.equal(await page.locator(".champion-plaque h2").textContent(),"Nymm");await page.locator("#seed-input").fill("3");
  await page.getByRole("button",{name:/BEGIN EXPEDITION/}).click();assert.equal(await page.locator(".route-node.reachable").count(),3);
- const initial=await state();assert.equal(initial.seed,3);assert.equal(initial.allies.length,0);assert.equal(await page.locator(".route-node").count(),initial.map.flat().length);assert.equal(await page.locator(".route-node.loom").count(),1);assert.equal(await page.locator(".quest-card").count(),2);
+ const initial=await state();assert.equal(initial.seed,3);assert.equal(initial.allies.length,0);assert.equal(Boolean(initial.relicRush),false);assert.equal(initial.relics.length,0);assert.equal(await page.locator(".route-node").count(),initial.map.flat().length);assert.equal(await page.locator(".route-node.loom").count(),1);assert.equal(await page.locator(".quest-card").count(),2);
  const scroll=page.locator(".map-scroll");
  await until(page,()=>document.querySelector(".map-scroll").scrollTop>0);
  assert.ok(await scroll.evaluate(n=>n.scrollHeight>n.clientHeight*2));
@@ -217,6 +217,28 @@ async function inspectWatchedHand(page,{moves=false}={}){
  await page.screenshot({path:path.join(root,"test-artifacts","treasury-shop.png")});
  const relicId=await page.locator(".market-relic").first().getAttribute("data-relic");await page.locator(".market-relic").first().click();assert.ok((await state()).relics.includes(relicId));assert.equal(await page.locator(".market-relic").count(),2);await page.locator(".reveal-relic").waitFor();assert.match(await page.locator(".event-receipt").textContent(),/Embers/);await page.locator(".reveal-dismiss").click();await until(page,()=>!JSON.parse(localStorage.getItem("duskbound-run")).eventResult);
  await page.getByRole("button",{name:/Leave bazaar/}).click();
+ // New relic acquisition is presented, inspectable, and has actual conditional combat effects.
+ await resume(()=>{const s=Duskbound.createRun("vela",26);s.demonRng=1234;s.relics=["relic-clockwork-knot"];const node=Duskbound.available(s)[0];node.type="cache";Duskbound.enter(s,node.id);s.cache="relic-razor-buckler";localStorage.setItem("duskbound-run",JSON.stringify(s));});
+ await page.getByRole("button",{name:/Claim treasure/}).click();await page.locator(".reveal-relic").waitFor();
+ assert.match(await page.locator(".reveal-relic").textContent(),/Razor Buckler/);assert.match(await page.locator(".event-receipt").textContent(),/Relic acquired/);
+ assert.ok((await state()).relics.includes("relic-razor-buckler"));assert.equal(await page.locator('.rail-relic[data-relic="relic-razor-buckler"].relic-fresh').count(),1);
+ await dismissReceipts();const buckler=page.locator('.rail-relic[data-relic="relic-razor-buckler"]');await buckler.hover();assert.match(await page.locator("#status-tooltip").textContent(),/Razor Buckler/);await buckler.click();
+ assert.match(await page.locator(".relic-inspect").textContent(),/Razor Buckler/);assert.match(await page.locator(".relic-inspect").textContent(),/damage/i);await page.locator("#close").click();
+ await page.locator(".relic-open").click();assert.equal(await page.locator(".relic-detail").count(),2);await page.locator(".relic-almanac-toggle").click();
+ assert.ok(await page.locator(".relic-detail").count()>2);await page.locator(".relic-search").fill("Razor Buckler");assert.equal(await page.locator(".relic-detail").count(),1);assert.equal(await page.locator(".relic-detail").getAttribute("data-relic"),"relic-razor-buckler");await page.locator("#close").click();
+ await resume(()=>{const s=JSON.parse(localStorage.getItem("duskbound-run"));s.demonRng=1234;Duskbound.available(s)[0].type="battle";localStorage.setItem("duskbound-run",JSON.stringify(s));});await page.locator(".route-node.reachable").first().click();
+ await resume(()=>{const s=JSON.parse(localStorage.getItem("duskbound-run"));const b=s.battle;b.energy=6;b.block=5;b.roundCards=0;b.enemies[0].hp=b.enemies[0].maxHp=100;b.enemies[0].block=b.enemies[0].aegis=b.enemies[0].thorns=0;b.hand=[{id:"ward",uid:1800},{id:"cleave",uid:1801},{id:"ward",uid:1802},{id:"cleave",uid:1803}];localStorage.setItem("duskbound-run",JSON.stringify(s));});
+ await drag(page,page.locator('[data-card-uid="1800"]'),page.locator('[data-drop-target="hero"]'),true);assert.equal((await state()).battle.block,11);
+ await drag(page,page.locator('[data-card-uid="1801"]'),page.locator('[data-drop-target="e0"]'),true);assert.equal((await state()).battle.block,14);
+ await drag(page,page.locator('[data-card-uid="1802"]'),page.locator('[data-drop-target="hero"]'),true);assert.equal((await state()).battle.block,20);
+ await drag(page,page.locator('[data-card-uid="1803"]'),page.locator('[data-drop-target="e0"]'),true);assert.equal((await state()).battle.block,20);assert.equal((await state()).battle.energy,3);
+ assert.equal(await page.locator(".aether-current").textContent(),"3");
+ await page.screenshot({path:path.join(root,"test-artifacts","relic-triggers.png")});
+ // An elite relic is secured as soon as the encounter is won, even if its card reward is skipped.
+ await resume(()=>{const s=Duskbound.createRun("vela",31);s.demonRng=1234;s.map[0][0].type="elite";Duskbound.enter(s,"0-0");const b=s.battle;for(const e of b.enemies)e.hp=0;Object.assign(b.enemies[0],{hp:1,block:0,aegis:0,thorns:0});b.hand=[{id:"cleave",uid:1810}];localStorage.setItem("duskbound-run",JSON.stringify(s));});
+ await drag(page,page.locator('[data-card-uid="1810"]'),page.locator('[data-drop-target="e0"]'),true);await page.locator(".reveal-relic").waitFor();
+ const eliteLoot=await state();assert.equal(eliteLoot.phase,"reward");assert.equal(eliteLoot.reward.relicClaimed,true);assert.ok(eliteLoot.relics.includes(eliteLoot.reward.relic));await dismissReceipts();
+ await page.getByRole("button",{name:/Skip reward/}).click();assert.equal((await state()).relics.filter(id=>id===eliteLoot.reward.relic).length,1);await dismissReceipts();
  // Each Sanctum rite is an actual one-use choice with a matching, dismissible result popup.
  for(const rite of ["rest","temper","attune","purge","rekindle"]){
   await resume(()=>{const s=Duskbound.createRun("vela",13);s.demonRng=1234;const node=Duskbound.available(s)[0];node.type="camp";Duskbound.enter(s,node.id);s.hp=30;s.gold=75;s.allies=Duskbound.makeParty(["sentinel"]);s.allies[0].hp=5;s.fallenAllies=["fox"];localStorage.setItem("duskbound-run",JSON.stringify(s));});
@@ -276,5 +298,16 @@ async function inspectWatchedHand(page,{moves=false}={}){
  assert.match(await page.locator(".enemy h2").textContent(),/Candle Gargoyle/);assert.match(await page.locator(".enemy .intent").textContent(),/Brand/);
  assert.equal(await page.evaluate(async()=>{const imgs=Array.from({length:12},(_,i)=>new Promise(resolve=>{const im=new Image();im.onload=()=>resolve(im.naturalWidth>0);im.onerror=()=>resolve(false);im.src=DUSK_SPRITES[i+69]}));return (await Promise.all(imgs)).every(Boolean)}),true);
  await fits(page,".combatant,.hand .card,.end-turn",true);await page.screenshot({path:path.join(root,"test-artifacts","nightfall-gargoyle.png")});
- assert.deepEqual(errors,[]);console.log("New campaign: seed, ascending map, no-click casting, drag, sound, companion recruitment, support, event, Loom, save and viewport tests, elite artwork, shield UI, status tooltip, delayed recruitment, persisted reward reveals, seamless hand reconciliation/centering and oversized sprite targeting passed.");
+ // The optional seeded Relic Rush is not forced on ordinary expeditions.
+ await page.reload();await page.locator("#relic-rush").waitFor();assert.equal(await page.locator("#relic-rush").isChecked(),false);await page.locator("#relic-rush").check();await page.locator("#seed-input").fill("29");
+ await page.getByRole("button",{name:/BEGIN EXPEDITION/}).click();await page.getByRole("button",{name:"Start a new expedition"}).click();
+ const rush=await state();assert.equal(rush.seed,29);assert.equal(rush.relicRush,true);assert.equal(rush.relics.length,1);
+ const expected=await page.evaluate(()=>Duskbound.enableRelicRush(Duskbound.createRun("vela",29,42)).relics[0]);assert.equal(rush.relics[0],expected);
+ await page.locator(".reveal-relic").waitFor();await dismissReceipts();await resume();assert.equal((await state()).relicRush,true);assert.deepEqual((await state()).relics,rush.relics);
+ // Every new collectible has real original embedded art, and a long rail remains navigable.
+ assert.equal(await page.evaluate(async()=>{const list=Duskbound.RELICS.slice(-50);return list.length===50&&(await Promise.all(list.map(r=>new Promise(resolve=>{const src=DUSK_RELIC_ART[r.id];if(!src){resolve(false);return;}const im=new Image();im.onload=()=>resolve(im.naturalWidth>0);im.onerror=()=>resolve(false);im.src=src;})))).every(Boolean)}),true);
+ await resume(()=>{const s=JSON.parse(localStorage.getItem("duskbound-run"));s.relics=Duskbound.RELICS.slice(-50).map(r=>r.id);localStorage.setItem("duskbound-run",JSON.stringify(s));});
+ assert.equal(await page.locator(".rail-relic").count(),50);await page.locator(".relic-next").waitFor();await page.locator(".relic-next").click();await until(page,()=>document.querySelector(".relic-rail-items").scrollLeft>10);
+ await fits(page,".relic-rail,.relic-open");await page.screenshot({path:path.join(root,"test-artifacts","relic-rush-collection.png")});
+ assert.deepEqual(errors,[]);console.log("New campaign: seed, ascending map, no-click casting, drag, sound, companion recruitment, support, event, Loom, save and viewport tests, elite artwork, shield UI, status tooltip, delayed recruitment, persisted reward reveals, seamless hand reconciliation/centering and oversized sprite targeting, functional conditional relics, searchable relic almanac and optional relic rush passed.");
  }catch(err){if(page){try{await page.screenshot({path:path.join(root,"test-artifacts","failure.png")});console.log("Layout on failure:",await page.evaluate(()=>[...document.querySelectorAll(".combatant,.statuses,.hand-slot,.potion-slot")].map(x=>({cls:x.className,rect:x.getBoundingClientRect().toJSON()}))));}catch(e){console.error(e)}}throw err;}finally{if(browser)await browser.close();server.kill();fs.rmSync(directory,{recursive:true,force:true});}})().catch(e=>{console.error(e);process.exitCode=1;});

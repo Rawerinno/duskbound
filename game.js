@@ -1,7 +1,7 @@
 /* Duskbound: Citadel of Embers — original deterministic deckbuilder engine. */
 (function(root,factory){if(typeof module==="object"&&module.exports)module.exports=factory();else root.Duskbound=factory();})(typeof globalThis!=="undefined"?globalThis:this,function(){
 "use strict";
-const VERSION="0.13.0", MAX_ENERGY=3, FLOORS=16, LANES=5;
+const VERSION="0.14.0", MAX_ENERGY=3, FLOORS=16, LANES=5;
 const DEMON_CHANCE=.03;
 const POTION_SLOTS=3,POTION_CHANCES=Object.freeze({battle:.35,elite:.65,boss:1,demon:1});
 const POTIONS=Object.freeze({
@@ -585,6 +585,67 @@ for(const [kind,icon,desc,entries] of RELIC_FAMILIES)for(const [i,[name,amount]]
  RELICS.push({id,name,kind,amount,icon,rarity:entries.length===1?"rare":i===entries.length-1?"rare":i===0?"common":"uncommon",text:desc(amount)});
 }
 
+
+// Expedition synergies: newly unlocked relics reward different deck strategies.
+const SYNERGY_RELICS=[
+ ["firstStrikeGuard","⬟",n=>"Gain "+n+" Guard after the first damaging card each turn.",[["Razor Buckler",3],["Swordbreakers Crest",5]]],
+ ["firstStrikeDraw","▤",n=>"Draw "+n+" additional card"+(n===1?"":"s")+" after the first damaging card each turn.",[["Gamblers Strop",1],["Duelists Codex",2]]],
+ ["firstStrikeVenom","☠",n=>"Apply "+n+" Venom to each surviving target of your first damaging card each turn.",[["Blackadder Tooth",2],["Ninefang Idol",4]]],
+ ["firstStrikeScorch","♨",n=>"Apply "+n+" Scorch to each surviving target of your first damaging card each turn.",[["Cinder Lash",2],["Pyre Hunters Totem",4]]],
+ ["firstSkillMight","⚔",n=>"Gain "+n+" Might after the first Skill card each turn.",[["Tacticians Tally",1],["Strategists Crown",2]]],
+ ["firstSkillGuard","⬟",n=>"Gain "+n+" Guard after the first Skill card each turn.",[["Hidden Scabbard",3],["Shield Scriptorium",5]]],
+ ["firstGuardMight","⚔",n=>"Gain "+n+" Might after the first Guard card each turn.",[["Iron Psalm",1],["Vigilant Blade",2]]],
+ ["firstGuardHeal","✚",n=>"Heal "+n+" HP after the first Guard card each turn.",[["Hearth Buckle",1],["Amber Sutra",2]]],
+ ["firstGuardDraw","▤",n=>"Draw "+n+" additional card"+(n===1?"":"s")+" after the first Guard card each turn.",[["Defenders Ledger",1],["Archivists Ward",2]]],
+ ["firstStatusGuard","⬟",n=>"Gain "+n+" Guard after the first card that inflicts a hostile status each turn.",[["Sealed Hex Jar",3],["Witch Lantern",5]]],
+ ["firstStatusDraw","▤",n=>"Draw "+n+" additional card"+(n===1?"":"s")+" after the first card that inflicts a hostile status each turn.",[["Apothecarys Notes",1],["Viper Manuscript",2]]],
+ ["fourthCardEnergy","✦",n=>"Gain "+n+" Aether after playing the fourth card each turn.",[["Clockwork Knot",1],["Fourth Bell",2]]],
+ ["fourthCardGuard","⬟",n=>"Gain "+n+" Guard after playing the fourth card each turn.",[["Knot of Four",4],["Citadel Tessera",8]]],
+ ["fourthCardMight","⚔",n=>"Gain "+n+" Might after playing the fourth card each turn.",[["Rhythm Stone",1],["Marching Drum",2]]],
+ ["sixthCardAegis","◇",n=>"Gain "+n+" Aegis after playing the sixth card each turn.",[["Sixfold Seal",1],["Fortunes Sextant",2]]],
+ ["secondRoundEnergy","✦",n=>"Gain "+n+" additional Aether at the start of turn two.",[["Mornings Echo",1],["Dawn Engine",2]]],
+ ["secondRoundMight","⚔",n=>"Gain "+n+" Might at the start of turn two.",[["Sleepers Claw",2],["Waking Colossus",3]]],
+ ["secondRoundDraw","▤",n=>"Draw "+n+" additional card"+(n===1?"":"s")+" at the start of turn two.",[["Twilight Index",1],["Second Chapter",2]]],
+ ["secondRoundAegis","◇",n=>"Gain "+n+" Aegis at the start of turn two.",[["Second Vigil",1],["Pearl of Tomorrow",2]]],
+ ["fifthRoundMight","⚔",n=>"Gain "+n+" Might every fifth turn.",[["Siege Ticker",2],["Hour of Reckoning",4]]],
+ ["potionMight","⚔",n=>"Gain "+n+" Might whenever you use a potion.",[["Bottled Fury",1],["Crucibles Fang",2]]],
+ ["potionDraw","▤",n=>"Draw "+n+" additional card"+(n===1?"":"s")+" whenever you use a potion.",[["Distillers Folio",1],["Transmuters Glass",2]]],
+ ["potionAegis","◇",n=>"Gain "+n+" Aegis whenever you use a potion.",[["Vial Ward",1],["Phial of Shelter",2]]],
+ ["victoryBelowHalfHeal","✚",n=>"Restore "+n+" extra HP when you win a battle at half HP or less.",[["Undying Candle",3],["Phoenixs Breath",6]]],
+ ["eliteGold","◈",n=>"Gain "+n+" extra embers when defeating an elite or demon.",[["Hunters Crest",18],["Champions Trophy",30]]]
+];
+const NEW_RELICS=SYNERGY_RELICS.flatMap(([kind,icon,desc,entries])=>entries.map(([name,amount],i)=>({
+ id:"relic-"+name.toLowerCase().replace(/[^a-z0-9]+/g,"-").replace(/-$/,""),name,kind,amount,icon,rarity:i?"rare":"uncommon",text:desc(amount)
+})));
+// Rare cousins provide additional mechanics so these are not just scaled duplicates.
+const RELIC_TWISTS={
+ "relic-swordbreakers-crest":"Also inflict 1 Frailty on surviving targets.",
+ "relic-duelists-codex":"If the damaging card targeted multiple enemies, gain 1 Aether.",
+ "relic-ninefang-idol":"Also apply 2 Mark to surviving targets.",
+ "relic-pyre-hunters-totem":"Also inflict 1 Exposed on surviving targets.",
+ "relic-strategists-crown":"Draw 1 if that Skill costs at least 2 Aether.",
+ "relic-shield-scriptorium":"Living companions also gain 2 Guard.",
+ "relic-vigilant-blade":"Living companions also gain 1 Might.",
+ "relic-amber-sutra":"Living companions also heal 2 HP.",
+ "relic-archivists-ward":"If the Guard card targets a companion, give them 1 Aegis.",
+ "relic-witch-lantern":"If the card inflicts statuses on multiple enemies, also gain 1 Aegis.",
+ "relic-viper-manuscript":"If the card inflicts statuses on multiple enemies, also gain 1 Aether.",
+ "relic-fourth-bell":"Also draw 1 card.",
+ "relic-citadel-tessera":"Also gain 1 Aegis.",
+ "relic-marching-drum":"Living companions also gain 1 Might.",
+ "relic-fortunes-sextant":"Also restore 4 HP.",
+ "relic-waking-colossus":"Also gain 4 Guard.",
+ "relic-pearl-of-tomorrow":"Also gain 2 Renewal.",
+ "relic-hour-of-reckoning":"Also gain 2 Aether.",
+ "relic-crucibles-fang":"Also inflict 1 Scorch on all enemies.",
+ "relic-transmuters-glass":"Also restore 2 HP.",
+ "relic-phial-of-shelter":"Living companions also gain 3 Guard.",
+ "relic-phoenixs-breath":"Living companions also heal 4 HP.",
+ "relic-champions-trophy":"Also restore 4 HP."
+};
+for(const relic of NEW_RELICS)if(RELIC_TWISTS[relic.id])relic.text+=" "+RELIC_TWISTS[relic.id];
+RELICS.push(...NEW_RELICS);
+
 const Q=(id,ally,name,first,second)=>({id,ally,name,goal:first.label,metric:first.metric,target:first.target,mode:first.mode,steps:[first,second]});
 const task=(metric,target,label,mode="sum")=>({metric,target,label,mode});
 const QUESTS=[
@@ -821,6 +882,14 @@ function createRun(id,seed=Date.now(),contractSeed=freshContractSeed()){
  // Keep the 0.3.0 world RNG sequence (five historical contract draws), independently of the fresh contracts.
  for(let i=0;i<5;i++)rng(s);return s;
 }
+// Optional expedition mode; independent stream preserves the regular map/encounter sequence.
+function enableRelicRush(s){
+ if(s.phase!=="map"||s.floor!==0||s.path.length||s.victories||s.act||s.relicRush)return s;
+ s.relicRush=true;const stream={rng:seedValue("relic-rush:"+s.seed)};
+ const relic=pick(stream,NEW_RELICS.filter(r=>!s.relics.includes(r.id)));
+ if(relic){grantRelic(s,relic.id);s.history.push("Relic Rush · "+relic.name+" granted.");}
+ return s;
+}
 function hero(s){return HEROES.find(h=>h.id===s.heroId);}
 function canEnter(s,node){if(s.phase!=="map"||node.row!==s.floor)return false;const prev=s.path.at(-1);return !prev||!!s.map[s.floor-1]?.find(n=>n.id===prev)?.next?.includes(node.id);}
 function relicSum(s,kind){return s.relics.map(id=>RELICS.find(r=>r.id===id)).filter(r=>r?.kind===kind).reduce((a,r)=>a+r.amount,0);}
@@ -938,13 +1007,52 @@ function reflectToEnemy(s,e,uid,value){if(!value||e.hp<=0)return;const before=e.
 function healUnit(s,uid,value){if(uid==="hero")return healHero(s,value);const a=partyUnit(s,uid);if(!a)return 0;const before=a.hp;a.hp=Math.min(a.maxHp,a.hp+value);advance(s,"healed",a.hp-before);return a.hp-before;}
 function relicGuard(s,n){if(n>0){const b=s.battle;b.block+=n;b.roundGuard+=n;advance(s,"roundGuard",b.roundGuard);fx(s,"hero","hero","guard",n);}}
 function relicHeal(s,n){if(n>0&&s.hp>0){const healed=healHero(s,n);if(healed)fx(s,"hero","hero","heal",healed);}}
-function relicCardTrigger(s){
+function relicBuff(s,stat,n){
+ if(n>0){const b=s.battle;b[stat]=(b[stat]||0)+n;fx(s,"hero","hero",stat==="aegis"||stat==="regen"?stat:"buff",n);}
+}
+function hasRelic(s,id){return s.relics.includes("relic-"+id);}
+function relicAfflict(s,targets,key,trace,amount){
+ if(amount>0)for(const t of targets.filter(x=>x.hp>0)){t[key]=(t[key]||0)+amount;advance(s,"afflict",amount);fx(s,"hero",t.uid,trace,amount);}
+}
+function relicPartyBonus(s,stat,n){
+ for(const a of s.allies.filter(x=>x.hp>0)){
+  if(stat==="heal"){const healed=healUnit(s,a.uid,n);if(healed)fx(s,"hero",a.uid,"heal",healed);}
+  else{a[stat]=(a[stat]||0)+n;fx(s,"hero",a.uid,stat==="might"?"buff":stat==="block"?"guard":stat,n);}
+ }
+}
+function relicCardTrigger(s,data,targets,appliedStatus,targetId){
  const b=s.battle;if(s.hp<=0)return;
+ const e=data.effects,turn=b.relicTurn??={};
  if(b.roundCards===1){relicGuard(s,relicSum(s,"firstCardGuard"));relicHeal(s,relicSum(s,"firstCardHeal"));draw(s,relicSum(s,"firstCardDraw"));}
  if(b.roundCards===3){
   relicGuard(s,relicSum(s,"thirdCardGuard"));relicHeal(s,relicSum(s,"thirdCardHeal"));
-  draw(s,relicSum(s,"thirdCardDraw"));const a=relicSum(s,"thirdCardEnergy"),m=relicSum(s,"thirdCardMight");
-  if(a){b.energy+=a;fx(s,"hero","hero","buff",a);}if(m){b.might+=m;fx(s,"hero","hero","buff",m);}
+  draw(s,relicSum(s,"thirdCardDraw"));relicBuff(s,"energy",relicSum(s,"thirdCardEnergy"));relicBuff(s,"might",relicSum(s,"thirdCardMight"));
+ }
+ if(b.roundCards===4){
+  relicBuff(s,"energy",relicSum(s,"fourthCardEnergy"));relicGuard(s,relicSum(s,"fourthCardGuard"));relicBuff(s,"might",relicSum(s,"fourthCardMight"));
+  if(hasRelic(s,"fourth-bell"))draw(s,1);if(hasRelic(s,"citadel-tessera"))relicBuff(s,"aegis",1);if(hasRelic(s,"marching-drum"))relicPartyBonus(s,"might",1);
+ }
+ if(b.roundCards===6){relicBuff(s,"aegis",relicSum(s,"sixthCardAegis"));if(hasRelic(s,"fortunes-sextant"))relicHeal(s,4);}
+ if((e.damage||e.harvest||e.execute)&&!turn.strike){
+  turn.strike=true;relicGuard(s,relicSum(s,"firstStrikeGuard"));draw(s,relicSum(s,"firstStrikeDraw"));
+  relicAfflict(s,targets,"poison","venom",relicSum(s,"firstStrikeVenom"));relicAfflict(s,targets,"burn","scorch",relicSum(s,"firstStrikeScorch"));
+  if(hasRelic(s,"swordbreakers-crest"))relicAfflict(s,targets,"weak","frailty",1);
+  if(hasRelic(s,"duelists-codex")&&targets.length>1)relicBuff(s,"energy",1);
+  if(hasRelic(s,"ninefang-idol"))relicAfflict(s,targets,"mark","mark",2);
+  if(hasRelic(s,"pyre-hunters-totem"))relicAfflict(s,targets,"vulnerable","vulnerable",1);
+ }
+ if(data.type==="Skill"&&!turn.skill){
+  turn.skill=true;relicBuff(s,"might",relicSum(s,"firstSkillMight"));relicGuard(s,relicSum(s,"firstSkillGuard"));
+  if(hasRelic(s,"strategists-crown")&&data.cost>=2)draw(s,1);if(hasRelic(s,"shield-scriptorium"))relicPartyBonus(s,"block",2);
+ }
+ if(data.type==="Guard"&&!turn.guard){
+  turn.guard=true;relicBuff(s,"might",relicSum(s,"firstGuardMight"));relicHeal(s,relicSum(s,"firstGuardHeal"));draw(s,relicSum(s,"firstGuardDraw"));
+  if(hasRelic(s,"vigilant-blade"))relicPartyBonus(s,"might",1);if(hasRelic(s,"amber-sutra"))relicPartyBonus(s,"heal",2);
+  if(hasRelic(s,"archivists-ward")&&targetId!=="hero"){const a=partyUnit(s,targetId);if(a){a.aegis=(a.aegis||0)+1;fx(s,"hero",a.uid,"aegis",1);}}
+ }
+ if(appliedStatus.size&&!turn.status){
+  turn.status=true;relicGuard(s,relicSum(s,"firstStatusGuard"));draw(s,relicSum(s,"firstStatusDraw"));
+  if(appliedStatus.size>1){if(hasRelic(s,"witch-lantern"))relicBuff(s,"aegis",1);if(hasRelic(s,"viper-manuscript"))relicBuff(s,"energy",1);}
  }
 }
 function play(s,uid,targetId){
@@ -966,12 +1074,12 @@ function play(s,uid,targetId){
  if(e.guardStrike){extra+=b.block*e.guardStrike;b.block=0;}
  if(e.spendEnergy){extra+=b.energy*e.spendEnergy;b.energy=0;}
  if(e.growth){(b.growth??={})[c.uid]=(b.growth?.[c.uid]||0)+e.growth;}
- let drained=0;const chill=e.damage?b.chill||0:0;if(e.damage)b.chill=0;
+ let drained=0;const appliedStatus=new Set();const chill=e.damage?b.chill||0:0;if(e.damage)b.chill=0;
  for(const t of targets){
   if(e.damage)for(let i=0;i<(e.hits||1)&&t.hp>0&&s.hp>0;i++){const hit=strikeEnemy(s,t,Math.max(0,e.damage+extra+(b.might||0)-(i===0?chill:0)),"hero",!!e.pierce);dealt(s,hit);drained+=hit;if(t.thorns>0&&s.hp>0)hurtParty(s,"hero",t.thorns,t.uid,"thorns",true);}
   if(e.harvest&&t.hp>0&&s.hp>0){const hit=Math.min(t.hp,((t.poison||0)+(t.burn||0))*e.harvest);t.poison=0;t.burn=0;t.hp-=hit;dealt(s,hit);fx(s,"hero",t.uid,"strike",hit);}
   if(e.execute&&!["boss","demon"].includes(t.rank)&&t.hp>0&&t.hp*100<=t.maxHp*e.execute&&s.hp>0){const hit=t.hp;t.hp=0;dealt(s,hit);fx(s,"hero",t.uid,"strike",hit);}
-  for(const [key,trace] of [["poison","venom"],["burn","scorch"],["weak","frailty"],["vulnerable","vulnerable"],["mark","mark"],["chill","chill"]])if(e[key]&&t.hp>0){t[key]=(t[key]||0)+e[key];advance(s,"afflict",e[key]);fx(s,"hero",t.uid,trace,e[key]);}
+  for(const [key,trace] of [["poison","venom"],["burn","scorch"],["weak","frailty"],["vulnerable","vulnerable"],["mark","mark"],["chill","chill"]])if(e[key]&&t.hp>0){appliedStatus.add(t.uid);t[key]=(t[key]||0)+e[key];advance(s,"afflict",e[key]);fx(s,"hero",t.uid,trace,e[key]);}
  }
  if(e.drain&&s.hp>0&&drained){const healed=healHero(s,Math.min(e.drain,drained));fx(s,"hero","hero","heal",healed);}
  for(const key of ["thorns","regen","aegis"])if(e[key]){const unit=recipient||b;unit[key]=(unit[key]||0)+e[key];fx(s,"hero",recipient?.uid||"hero",key,e[key]);}
@@ -979,7 +1087,7 @@ function play(s,uid,targetId){
  if(e.might||(!e.block&&!e.heal&&!e.aegis&&!e.regen&&!e.thorns&&!targets.length&&!e.self))fx(s,"hero",recipient?.uid||"hero","buff",e.might||e.energy||0);
  if(e.redraw){b.discard.push(...b.hand.splice(0));draw(s,e.redraw);}
  if(e.draw)draw(s,e.draw);
- if(e.exhaust)(b.exhaust??=[]).push(c);else b.discard.push(c);relicCardTrigger(s);
+ if(e.exhaust)(b.exhaust??=[]).push(c);else b.discard.push(c);relicCardTrigger(s,data,targets,appliedStatus,targetId);
  if(kind==="enemy"&&alive(b).some(t=>t.uid===targetId))b.target=targetId;
  note(s,data.name+" → "+(e.all?"All enemies":displayName(s,targetId))+" · "+describe(e));
  if(!alive(b).some(t=>t.uid===b.target))b.target=alive(b)[0]?.uid||null;
@@ -1055,12 +1163,12 @@ function usePotion(s,slot,target){
    for(const [key,trace] of [["poison","venom"],["chill","chill"],["weak","frailty"]])if(e[key]&&t.hp>0){t[key]=(t[key]||0)+e[key];advance(s,"afflict",e[key]);fx(s,"hero",t.uid,trace,e[key]);}
   }
  }
- if(s.hp>0){const bonus=relicSum(s,"potionEnergy");if(bonus){b.energy+=bonus;fx(s,"hero","hero","buff",bonus);}relicHeal(s,relicSum(s,"potionHeal"));relicGuard(s,relicSum(s,"potionGuard"));}
+ if(s.hp>0){const bonus=relicSum(s,"potionEnergy");if(bonus){b.energy+=bonus;fx(s,"hero","hero","buff",bonus);}relicHeal(s,relicSum(s,"potionHeal"));relicGuard(s,relicSum(s,"potionGuard"));relicBuff(s,"might",relicSum(s,"potionMight"));draw(s,relicSum(s,"potionDraw"));relicBuff(s,"aegis",relicSum(s,"potionAegis"));if(hasRelic(s,"crucibles-fang"))relicAfflict(s,alive(b),"burn","scorch",1);if(hasRelic(s,"transmuters-glass"))relicHeal(s,2);if(hasRelic(s,"phial-of-shelter"))relicPartyBonus(s,"block",3);}
  note(s,p.name+" used · "+(target==="all"?"All enemies":displayName(s,target)));
  if(!alive(b).some(t=>t.uid===b.target))b.target=alive(b)[0]?.uid||null;
  check(s);return true;
 }
-function energyCapacity(s){return Math.max(0,MAX_ENERGY+relicSum(s,"roundEnergy")+(s.battle?.turn===1?(hero(s).bonus.energy||0)+relicSum(s,"energy"):0)+(s.battle?.turn%3===0?relicSum(s,"thirdRoundEnergy"):0));}
+function energyCapacity(s){return Math.max(0,MAX_ENERGY+relicSum(s,"roundEnergy")+(s.battle?.turn===1?(hero(s).bonus.energy||0)+relicSum(s,"energy"):0)+(s.battle?.turn%3===0?relicSum(s,"thirdRoundEnergy"):0)+(s.battle?.turn===2?relicSum(s,"secondRoundEnergy"):0)+(s.battle?.turn%5===0&&hasRelic(s,"hour-of-reckoning")?2:0));}
 function recordRegent(s){
  const act=s.act||0,regent=actData(s).regent;
  if(!(s.regentsDefeated??=[]).includes(regent.id)){s.regentsDefeated.push(regent.id);advance(s,"regents");s.history.push(regent.name+" defeated.");}
@@ -1072,7 +1180,7 @@ function check(s){
  if(s.hp<=0){s.hp=0;s.phase="defeat";return;}
  if(!alive(s.battle).length){
   s.victories++;if(s.battle.lostHP===0)advance(s,"flawless");if(s.battle.turn<=3)advance(s,"swift");if(["elite","demon"].includes(s.room.type))advance(s,"elites");
-  const award=(s.room.type==="demon"?120:s.room.type==="boss"?90:s.room.type==="elite"?50:28)+(s.act||0)*6+relicSum(s,"gold")+(s.battle.lostHP===0?relicSum(s,"flawlessGold"):0)+(s.battle.turn<=3?relicSum(s,"quickGold"):0);s.gold+=award;healHero(s,(hero(s).bonus.victoryHeal||0)+relicSum(s,"heal"));
+  const award=(s.room.type==="demon"?120:s.room.type==="boss"?90:s.room.type==="elite"?50:28)+(s.act||0)*6+relicSum(s,"gold")+(s.battle.lostHP===0?relicSum(s,"flawlessGold"):0)+(s.battle.turn<=3?relicSum(s,"quickGold"):0)+(["elite","demon"].includes(s.room.type)?relicSum(s,"eliteGold"):0);s.gold+=award;const lowHp=s.hp*2<=s.maxHp,elite=["elite","demon"].includes(s.room.type);healHero(s,(hero(s).bonus.victoryHeal||0)+relicSum(s,"heal")+(lowHp?relicSum(s,"victoryBelowHalfHeal"):0)+(elite&&hasRelic(s,"champions-trophy")?4:0));if(lowHp&&hasRelic(s,"phoenixs-breath"))relicPartyBonus(s,"heal",4);
   const allyHeal=relicSum(s,"victoryAllyHeal");if(allyHeal)for(const a of s.allies)if(a.hp>0)healUnit(s,a.uid,allyHeal);
   if(s.room.type==="boss"){recordRegent(s);if(s.reward){s.reward.gold=award;s.reward.potion=rollPotion(s);}return;}
   if(s.room.type==="demon"){
@@ -1083,7 +1191,7 @@ function check(s){
    s.reward={demon:true,gold:award,cards,relic:pick(s,rareRelics.length?rareRelics:relics)?.id||null,potion:rollPotion(s),recovery,upgraded:true};
    s.history.push("Vharak banished. The rift releases its hoard.");s.phase="reward";return;
   }
-  s.reward={gold:award,cards:cardOffer(s),relic:s.room.type==="elite"||rng(s)<.12?(pick(s,regularRelics(s))?.id||null):null,potion:rollPotion(s)};s.phase="reward";
+  s.reward={gold:award,cards:cardOffer(s),relic:s.room.type==="elite"||rng(s)<(s.relicRush ? .35 : .12)?(pick(s,regularRelics(s))?.id||null):null,potion:rollPotion(s)};s.phase="reward";
   if(s.room.type==="elite")secureEliteRelic(s);
  }
 }
@@ -1153,7 +1261,7 @@ function endTurn(s){
  // Exposed on the party lasts until an enemy phase has been survived; Chill persists until an attack.
  for(const unit of [b,...s.allies])if(priorExposure.get(unit)>0&&unit.vulnerable>0)unit.vulnerable--;
  check(s);if(s.phase!=="battle")return true;
- b.turn++;const third=b.turn%3===0;b.energy=Math.max(0,MAX_ENERGY+relicSum(s,"roundEnergy")+(third?relicSum(s,"thirdRoundEnergy"):0)+(b.bankEnergy||0));b.bankEnergy=0;b.block=relicSum(s,"roundGuard")+(third?relicSum(s,"thirdRoundGuard"):0)+(b.bankGuard||0);b.bankGuard=0;if(third)b.might+=relicSum(s,"thirdRoundMight");relicHeal(s,relicSum(s,"roundHeal"));b.roundCards=0;b.roundGuard=0;b.roundDamage=0;for(const a of s.allies)a.block=0;for(const [uid,u] of [["hero",b],...s.allies.map(a=>[a.uid,a])])if(u.regen>0){const healed=healUnit(s,uid,u.regen);u.regen--;if(healed)fx(s,uid,uid,"heal",healed);}draw(s,Math.max(0,5-b.hand.length)+relicSum(s,"roundDraw")+(third?relicSum(s,"thirdRoundDraw"):0));if(!alive(b).some(e=>e.uid===b.target))b.target=alive(b)[0]?.uid||null;note(s,"Round "+b.turn+" · your move.");return true;
+ b.turn++;b.relicTurn={};b.roundCards=0;b.roundGuard=0;b.roundDamage=0;const third=b.turn%3===0,second=b.turn===2;b.energy=Math.max(0,MAX_ENERGY+relicSum(s,"roundEnergy")+(third?relicSum(s,"thirdRoundEnergy"):0)+(second?relicSum(s,"secondRoundEnergy"):0)+(b.bankEnergy||0));b.bankEnergy=0;b.block=relicSum(s,"roundGuard")+(third?relicSum(s,"thirdRoundGuard"):0)+(b.bankGuard||0);b.bankGuard=0;if(third)b.might+=relicSum(s,"thirdRoundMight");if(second){relicBuff(s,"might",relicSum(s,"secondRoundMight"));relicBuff(s,"aegis",relicSum(s,"secondRoundAegis"));if(hasRelic(s,"waking-colossus"))relicGuard(s,4);}if(b.turn%5===0){relicBuff(s,"might",relicSum(s,"fifthRoundMight"));if(hasRelic(s,"hour-of-reckoning"))relicBuff(s,"energy",2);}relicHeal(s,relicSum(s,"roundHeal"));for(const a of s.allies)a.block=0;for(const [uid,u] of [["hero",b],...s.allies.map(a=>[a.uid,a])])if(u.regen>0){const healed=healUnit(s,uid,u.regen);u.regen--;if(healed)fx(s,uid,uid,"heal",healed);}if(second&&hasRelic(s,"pearl-of-tomorrow"))relicBuff(s,"regen",2);draw(s,Math.max(0,5-b.hand.length)+relicSum(s,"roundDraw")+(third?relicSum(s,"thirdRoundDraw"):0)+(second?relicSum(s,"secondRoundDraw"):0));if(!alive(b).some(e=>e.uid===b.target))b.target=alive(b)[0]?.uid||null;note(s,"Round "+b.turn+" · your move.");return true;
 }
 // Persist transaction receipts, including changes to existing cards and actual (capped) HP.
 function receiptSnapshot(s){return {deck:s.deck.map(c=>({...c})),relics:[...s.relics],hp:s.hp,maxHp:s.maxHp,gold:s.gold,potions:[...s.potions],allies:s.allies.map(a=>({...a}))};}
@@ -1234,11 +1342,11 @@ function applyEffects(s,e,changes){
 
 }
 function chooseEvent(s,i){if(!canChoose(s,i))return false;const event=eventData(s),choice=event.choices[i],changes=[],before=receiptSnapshot(s);applyEffects(s,choice.effects,changes);if(!changes.length){const id=rareCard(s,"uncommon");if(id){addCard(s,id);changes.push("Nothing to alter; the room leaves "+CARDS[id].name+".");}}if(s.phase==="event")advance(s,"events");s.history.push(event.name+" — "+choice.name+(changes.length?": "+changes.join(" · "):""));s.eventResult=receipt(s,before,event.name,choice.name,changes);return leave(s);}
-function validSave(s){return !!(s&&[VERSION,"0.12.0","0.11.0","0.10.0","0.9.0","0.8.0","0.7.0","0.6.1","0.6.0","0.5.0","0.4.0","0.3.1","0.3.0","0.2.1","0.2.0","0.1.0"].includes(s.version)&&HEROES.some(h=>h.id===s.heroId)&&Array.isArray(s.deck)&&s.deck.every(c=>CARDS[c.id])&&Array.isArray(s.map)&&Array.isArray(s.path)&&["map","battle","reward","regent","camp","shop","cache","event","loom","victory","defeat"].includes(s.phase)&&Number.isFinite(s.hp)&&s.hp>=0);}
+function validSave(s){return !!(s&&[VERSION,"0.13.0","0.12.0","0.11.0","0.10.0","0.9.0","0.8.0","0.7.0","0.6.1","0.6.0","0.5.0","0.4.0","0.3.1","0.3.0","0.2.1","0.2.0","0.1.0"].includes(s.version)&&HEROES.some(h=>h.id===s.heroId)&&Array.isArray(s.deck)&&s.deck.every(c=>CARDS[c.id])&&Array.isArray(s.map)&&Array.isArray(s.path)&&["map","battle","reward","regent","camp","shop","cache","event","loom","victory","defeat"].includes(s.phase)&&Number.isFinite(s.hp)&&s.hp>=0);}
 function migrateSave(s){
  if(!validSave(s))return null;
  if(!Array.isArray(s.allies))s.allies=[];
- if(![VERSION,"0.12.0","0.11.0","0.10.0","0.9.0","0.8.0","0.7.0","0.6.1","0.6.0","0.5.0","0.4.0","0.3.1","0.3.0"].includes(s.version)){
+ if(![VERSION,"0.13.0","0.12.0","0.11.0","0.10.0","0.9.0","0.8.0","0.7.0","0.6.1","0.6.0","0.5.0","0.4.0","0.3.1","0.3.0"].includes(s.version)){
   for(let i=0;i<s.map.length;i++)for(const n of s.map[i]){n.x=s.map[i].length===1?50:9+(n.col/(s.map[i].length-1))*82;n.y=0;n.next=(s.map[i+1]||[]).filter(m=>m.type==="boss"||Math.abs(n.col-m.col)<=1).map(m=>m.id);}
   s.quests=s.allies.length?[]:makeQuests(s);s.boons=[];s.eventHistory=[];s.explored=[];
   if(s.battle){Object.assign(s.battle,{fx:[],roundCards:0,roundGuard:0,roundDamage:0,lostHP:0});}
@@ -1272,5 +1380,5 @@ function migrateSave(s){
  retireFallen(s);
  s.version=VERSION;return s;
 }
-return {VERSION,FLOORS,LANES,DEMON,DEMON_CHANCE,POTIONS,POTION_SLOTS,POTION_CHANCES,potionChance,potionTargets,usePotion,discardPotion,claimPotion,energyCapacity,CARDS,HEROES,ALLIES,ENEMIES,ELITES,ALL_ENEMIES,ACTS,actData,REGENT_REWARDS,TYPES,RELICS,QUESTS,QUEST_PROGRESS:questProgress,EVENTS,LOOM,LOOMS,createRun,seedValue,makeParty,hero,available,canEnter,enter,cardData,describe,play,selectTarget,intent,enraged,attackPower,intentTarget,allyIntent,displayName,targetKind,legalTargets,endTurn,reward,chooseRegent,rest,revivableAllies,revive,upgrade,purge,attune,buy,buyRelic,relicPrice,claim,exitShop,eventData,canChoose,chooseEvent,questDef,validSave,migrateSave};
+return {VERSION,FLOORS,LANES,DEMON,DEMON_CHANCE,POTIONS,POTION_SLOTS,POTION_CHANCES,potionChance,potionTargets,usePotion,discardPotion,claimPotion,energyCapacity,CARDS,HEROES,ALLIES,ENEMIES,ELITES,ALL_ENEMIES,ACTS,actData,REGENT_REWARDS,TYPES,RELICS,QUESTS,QUEST_PROGRESS:questProgress,EVENTS,LOOM,LOOMS,createRun,enableRelicRush,seedValue,makeParty,hero,available,canEnter,enter,cardData,describe,play,selectTarget,intent,enraged,attackPower,intentTarget,allyIntent,displayName,targetKind,legalTargets,endTurn,reward,chooseRegent,rest,revivableAllies,revive,upgrade,purge,attune,buy,buyRelic,relicPrice,claim,exitShop,eventData,canChoose,chooseEvent,questDef,validSave,migrateSave};
 });
