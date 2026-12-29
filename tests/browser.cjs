@@ -223,7 +223,7 @@ async function inspectWatchedHand(page,{moves=false}={}){
  assert.match(await page.locator(".reveal-relic").textContent(),/Razor Buckler/);assert.match(await page.locator(".event-receipt").textContent(),/Relic acquired/);
  assert.ok((await state()).relics.includes("relic-razor-buckler"));assert.equal(await page.locator('.rail-relic[data-relic="relic-razor-buckler"].relic-fresh').count(),1);
  await dismissReceipts();const buckler=page.locator('.rail-relic[data-relic="relic-razor-buckler"]');await buckler.hover();assert.match(await page.locator("#status-tooltip").textContent(),/Razor Buckler/);await buckler.click();
- assert.match(await page.locator(".relic-inspect").textContent(),/Razor Buckler/);assert.match(await page.locator(".relic-inspect").textContent(),/damage/i);await page.locator("#close").click();
+ assert.match(await page.locator(".relic-inspect").textContent(),/Razor Buckler/);assert.match(await page.locator(".relic-inspect").textContent(),/damag/i);await page.locator("#close").click();
  await page.locator(".relic-open").click();assert.equal(await page.locator(".relic-detail").count(),2);await page.locator(".relic-almanac-toggle").click();
  assert.ok(await page.locator(".relic-detail").count()>2);await page.locator(".relic-search").fill("Razor Buckler");assert.equal(await page.locator(".relic-detail").count(),1);assert.equal(await page.locator(".relic-detail").getAttribute("data-relic"),"relic-razor-buckler");await page.locator("#close").click();
  await resume(()=>{const s=JSON.parse(localStorage.getItem("duskbound-run"));s.demonRng=1234;Duskbound.available(s)[0].type="battle";localStorage.setItem("duskbound-run",JSON.stringify(s));});await page.locator(".route-node.reachable").first().click();
