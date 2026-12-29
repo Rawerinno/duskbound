@@ -151,6 +151,14 @@ async function drag(page,card,target,valid){
  const rat=page.locator(".minion-foe").first();await drag(page,page.locator('[data-card-uid="710"]'),rat,true);assert.ok((await state()).battle.enemies.slice(1).some(e=>e.hp<e.maxHp));
  await resume(()=>{const s=JSON.parse(localStorage.getItem("duskbound-run"));for(const e of s.battle.enemies.slice(1))e.hp=0;s.battle.enemies[0].pattern=[["summon",2]];s.battle.enemies[0].step=0;localStorage.setItem("duskbound-run",JSON.stringify(s));});
  assert.match(await page.locator(".elite-foe .intent").textContent(),/Summon/);await page.locator(".end-turn").click();await until(page,()=>!document.body.classList.contains("resolving"));assert.equal(await page.locator(".minion-foe").count(),2);
+ // New art, large silhouettes, combo preview and real multi-hit resolution.
+ await resume(()=>{const s=Duskbound.createRun("vela",48);s.demonRng=1234;s.encounterBags={"citadel-lead":["mothhound"]};Duskbound.enter(s,"0-0");s.battle.enemies[0].pattern=[["flurry",5]];s.battle.block=0;localStorage.setItem("duskbound-run",JSON.stringify(s));});
+ assert.match(await page.locator(".enemy .intent").textContent(),/5×2Flurry/);
+ await until(page,()=>[...document.querySelectorAll(".combat-sprite")].every(x=>x.complete&&x.naturalWidth>0));
+ await fits(page,".combatant,.hand .card,.end-turn,.vital-gauge");
+ assert.ok(await page.locator(".enemy .combat-sprite").evaluate(x=>x.getBoundingClientRect().height>170),"new foe fills combat area");
+ await page.screenshot({path:path.join(root,"test-artifacts","menagerie-hound.png")});
+ const hp=(await state()).hp;await page.locator(".end-turn").click();await until(page,()=>!document.body.classList.contains("resolving"));assert.equal((await state()).hp,hp-10);
  // A real surprise rift from an otherwise safe chamber; check new sprite and animated vitals.
  await resume(()=>{const s=Duskbound.createRun("vela",42,42);s.demonRng=1972;s.map[0][0].type="camp";localStorage.setItem("duskbound-run",JSON.stringify(s));});
  await page.locator('[data-node="0-0"]').click();await page.locator(".demon-foe").waitFor();

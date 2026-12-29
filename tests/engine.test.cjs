@@ -37,10 +37,10 @@ test("combat reward, room routing and boss completion",()=>{
  s.floor=15;s.phase="map";s.path.push(s.map[14][0].id);assert.ok(D.enter(s,"15-0"));assert.equal(s.battle.enemies[0].id,"monarch");assert.ok(s.battle.enemies[0].maxHp>=160);s.battle.enemies[0].hp=1;s.battle.hand=[{id:"cleave",uid:300,up:false}];D.play(s,300,"e0");assert.equal(s.phase,"regent");assert.equal(s.reward.blessings.length,3);const offer=s.reward.blessings[0];assert.equal(D.chooseRegent(s,"not-a-reward"),false);assert.ok(D.chooseRegent(s,offer));assert.equal(s.phase,"map");assert.equal(s.act,1);assert.equal(s.floor,0);assert.ok(s.relics.includes(offer));
 });
 test("dedicated elite monsters are stronger, unique, and never found in ordinary chambers",()=>{
- const s=start();const e=s.battle.enemies[0],base=D.ENEMIES.find(x=>x.id===e.id);assert.ok(e.maxHp>base.hp);assert.ok(e.pattern[0][1]>base.patterns[0][1]);
- const seen=new Set(),normalIds=new Set(D.ENEMIES.map(e=>e.id));assert.equal(D.ELITES.length,3);
+ const s=start();const e=s.battle.enemies[0],base=D.ACTS[0].normal.find(x=>x.id===e.id);assert.ok(e.maxHp>base.hp);assert.ok(e.pattern[0][1]>base.patterns[0][1]);
+ const seen=new Set(),normalIds=new Set(D.ACTS[0].normal.map(e=>e.id));assert.equal(D.ELITES.length,4);
  for(let seed=0;seed<100;seed++){const a=D.createRun("vela",seed),node=a.map.flat().find(n=>n.type==="elite");a.floor=node.row;a.path=[a.map[node.row-1].find(n=>n.next.includes(node.id)).id];a.demonRng=1234;assert.ok(D.enter(a,node.id));assert.equal(a.battle.enemies.length,1);const elite=a.battle.enemies[0];seen.add(elite.id);assert.ok(!normalIds.has(elite.id));assert.ok(elite.maxHp>D.ELITES.find(n=>n.id===elite.id).hp);assert.ok(elite.art>=16);}
- assert.equal(seen.size,3);
+ assert.equal(seen.size,4);
 });
 test("sanctum healing, upgrades, attune, purge and shop",()=>{
  const s=D.createRun("selka",5);s.phase="camp";s.room={type:"camp"};s.hp=10;D.rest(s);assert.equal(s.hp,25);
@@ -117,7 +117,7 @@ test("new quests are randomized independently of the world and persist on migrat
 });
 
 test("five acts are distinct, with six exclusive events, dedicated enemies and five rare chambers",()=>{
- assert.equal(D.ACTS.length,5);assert.equal(D.ALL_ENEMIES.length,39);assert.equal(new Set(D.ALL_ENEMIES.map(e=>e.id)).size,39);assert.equal(new Set(D.ACTS.flatMap(a=>a.events)).size,30);assert.equal(D.LOOMS.length,5);
+ assert.equal(D.ACTS.length,5);assert.equal(D.ALL_ENEMIES.length,57);assert.equal(new Set(D.ALL_ENEMIES.map(e=>e.id)).size,57);assert.equal(new Set(D.ACTS.flatMap(a=>a.events)).size,30);assert.equal(D.LOOMS.length,5);
  for(let act=0;act<5;act++){const realm=D.ACTS[act],s=D.createRun("vela",act,5);s.act=act;const seen=new Set();
   for(let n=0;n<realm.normal.length;n++){const node=s.map[0][0];s.path=[];s.floor=0;s.phase="map";node.type="battle";s.demonRng=1234;assert.ok(D.enter(s,node.id));seen.add(s.battle.enemies[0].id);assert.ok(realm.normal.some(e=>e.id===s.battle.enemies[0].id));}
   assert.equal(seen.size,realm.normal.length);

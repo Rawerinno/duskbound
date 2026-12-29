@@ -198,7 +198,7 @@ function renderMap(){
  requestAnimationFrame(()=>{drawRoutes();focusFloor(run.floor)});if(typeof ResizeObserver!=="undefined"){mapObserver=new ResizeObserver(()=>{drawRoutes();if(follow)focusFloor(run.floor)});mapObserver.observe(map);mapObserver.observe(scroll);}
 }
 function meter(value,max,cls=""){const p=el("progress",cls);p.value=value;p.max=max;return p;}
-const effectInfo={damage:["⚔","Damage"],block:["⛨","Guard"],heal:["♥","Heal"],poison:["☠","Venom"],burn:["♨","Scorch"],weak:["▼","Frailty"],draw:["▥","Draw"],energy:["ϟ","Aether"],might:["✦","Might"],self:["−♥","Self hit"],vulnerable:["◈","Exposed"],mark:["◎","Mark"],chill:["❄","Chill"],thorns:["✹","Thorns"],regen:["✚","Renewal"],aegis:["⬡","Aegis"],drain:["◉","Drain"]};
+const effectInfo={damage:["⚔","Damage"],block:["⛨","Guard"],heal:["♥","Heal"],poison:["☠","Venom"],burn:["♨","Scorch"],weak:["▼","Frailty"],draw:["▥","Draw"],energy:["ϟ","Aether"],might:["✦","Might"],self:["−♥","Self hit"],vulnerable:["◈","Exposed"],mark:["◎","Mark"],chill:["❄","Chill"],thorns:["✹","Thorns"],regen:["✚","Renewal"],aegis:["⬡","Aegis"],drain:["◉","Drain"],shatter:["⛨","Shatter"],veil:["▥","Veil"]};
 const effectHelp={
  damage:"Damage reduces HP after Guard absorbs it.",block:"Guard absorbs ordinary damage. It expires at the start of your next turn (or the enemy's next action).",heal:"Restores actual HP up to maximum. Fallen companions can only return by choosing Rekindle at a Sanctum.",
  poison:"Venom deals its current stack count as damage ignoring Guard before the enemy acts. Then it loses 1 stack.",burn:"Scorch deals its current stack count as damage ignoring Guard before the enemy acts. Then it loses 2 stacks.",weak:"Frailty reduces the next enemy attack by 25% while active; loses 1 stack after each enemy action.",
@@ -279,7 +279,7 @@ function finishDrag(e,cancel=false){
 }
 const pause=ms=>new Promise(r=>setTimeout(r,ms));
 function elementFor(uid){return [...document.querySelectorAll("[data-unit]")].find(x=>x.dataset.unit===uid);}
-const FX_COLORS={damage:"#ff8e83",block:"#7cd5ff",heal:"#8ae8a6",poison:"#b9eb88",burn:"#ffc17b",weak:"#d7bbff",might:"#ffe3a2",mark:"#f9c38b",chill:"#a2e8ff",vulnerable:"#ffa59c",regen:"#a6f2bb",thorns:"#dfc384",aegis:"#bce9ff",drain:"#c9b5ff"};
+const FX_COLORS={damage:"#ff8e83",block:"#7cd5ff",heal:"#8ae8a6",poison:"#b9eb88",burn:"#ffc17b",weak:"#d7bbff",might:"#ffe3a2",mark:"#f9c38b",chill:"#a2e8ff",vulnerable:"#ffa59c",regen:"#a6f2bb",thorns:"#dfc384",aegis:"#bce9ff",drain:"#c9b5ff",shatter:"#ffaf8a",veil:"#d9adff"};
 function spriteCenter(unit){const r=(unit?.querySelector(".combat-sprite")||unit)?.getBoundingClientRect();return r&&{x:r.x+r.width*.5,y:r.y+r.height*.46};}
 function settleVitals(unit,v){
  if(!unit||!v)return;const read=unit.querySelector(".hp-readout");if(!read)return;
@@ -307,11 +307,11 @@ function riftArrival(){
 function animateFx(f){
  const source=elementFor(f.source),target=elementFor(f.target),strike=["strike","enemyAttack","spell","damage","thorns"].includes(f.kind),tick=["poison","burn"].includes(f.kind);
  const absorbed=f.negated||f.absorbed||(strike&&!f.amount&&f.blocked>0),damage=(strike||tick)&&!absorbed;
- const kindIcon=absorbed?(f.negated?"aegis":"block"):({strike:"damage",enemyAttack:"damage",spell:"damage",damage:"damage",poison:"poison",burn:"burn",guard:"block",heal:"heal",buff:"might",venom:"poison",scorch:"burn",frailty:"weak",fallen:"damage",mark:"mark",chill:"chill",vulnerable:"vulnerable",regen:"regen",thorns:"thorns",aegis:"aegis",drain:"drain"}[f.kind]||"might");
+ const kindIcon=absorbed?(f.negated?"aegis":"block"):({strike:"damage",enemyAttack:"damage",spell:"damage",damage:"damage",poison:"poison",burn:"burn",guard:"block",heal:"heal",buff:"might",venom:"poison",scorch:"burn",frailty:"weak",fallen:"damage",mark:"mark",chill:"chill",vulnerable:"vulnerable",regen:"regen",thorns:"thorns",aegis:"aegis",drain:"drain",shatter:"shatter",veil:"veil"}[f.kind]||"might");
  const color=FX_COLORS[kindIcon]||"#f3d9ae",reduced=matchMedia("(prefers-reduced-motion: reduce)").matches,body=source?.querySelector(".combat-sprite");
  const cue=document.querySelector(".action-cue");if(cue){cue.replaceChildren(effectBadge(kindIcon,absorbed?(f.blocked||f.amount):f.amount,"action-badge"),el("span","action-source",D.displayName(run,f.source)+" → "+D.displayName(run,f.target)));cue.classList.add("shown");}
  S.play(absorbed?"guard":f.kind==="charge"?"charge":f.kind==="summon"?"summon":f.kind);
- if(!reduced&&body&&source!==target){
+ if(!reduced&&body&&(source!==target||["charge","summon","buff","heal","guard"].includes(f.kind))){
   const a=spriteCenter(source),z=spriteCenter(target),dx=a&&z?Math.max(-62,Math.min(62,(z.x-a.x)*.18)):0,dy=a&&z?Math.max(-22,Math.min(22,(z.y-a.y)*.14)):0;
   body.getAnimations().filter(x=>x.id==="action-sprite").forEach(x=>x.cancel());
   const frames=strike||absorbed?[{transform:"translate(0,0) scale(1)"},{transform:"translate("+(-dx*.25)+"px,2px) scale(.96,1.02)",offset:.2},{transform:"translate("+dx+"px,"+dy+"px) scale(1.09,.98)",offset:.46},{transform:"translate(0,0) scale(1)"}]:[{transform:"translateY(0) scale(1)"},{transform:"translateY(-13px) scale(1.04)",offset:.4},{transform:"translateY(0) scale(1)"}];
@@ -324,8 +324,8 @@ function animateFx(f){
   if(!reduced&&x&&(strike||tick||absorbed)&&source!==target){const drift=source?.classList.contains("enemy")?-1:1;const recoil=x.animate([{transform:"translateX(0)",filter:"brightness(1)"},{transform:"translateX("+(drift*7)+"px)",filter:"brightness(1.32)",offset:.33},{transform:"translateX(0)",filter:"brightness(1)"}],{duration:280,easing:"ease-out"});recoil.id="action-recoil";}
   const spark=el("span","impact-ring "+f.kind+(absorbed?" shield-impact":"")+(damage?" damage-impact":""));spark.style.setProperty("--fx-color",color);spark.setAttribute("aria-hidden","true");target.append(spark);
   if(!reduced){for(let i=0;i<6;i++){const bit=el("i","impact-particle");const angle=i*Math.PI/3;bit.style.cssText="--dx:"+Math.cos(angle)*42+"px;--dy:"+Math.sin(angle)*35+"px;--fx-color:"+color+";--particle-delay:"+(i*9)+"ms";spark.append(bit);}}
-  const label=f.kind==="fallen"?"FALLEN":f.negated?"AEGIS":absorbed?"BLOCK":damage?"DMG":f.kind==="heal"?"HEAL":f.kind==="guard"?"GUARD":f.kind==="charge"?"WIND-UP":f.kind==="summon"?"SUMMON":f.kind==="drain"?"AETHER":effectInfo[kindIcon]?.[1]?.toUpperCase()||"BUFF";
-  const amount=f.kind==="fallen"||f.negated||f.kind==="charge"?"":absorbed?String(f.blocked||f.amount):damage?"−"+f.amount:f.kind==="drain"?"−"+f.amount:"+"+f.amount;
+  const label=f.kind==="fallen"?"FALLEN":f.negated?"AEGIS":absorbed?"BLOCK":damage?"DMG":f.kind==="heal"?"HEAL":f.kind==="guard"?"GUARD":f.kind==="charge"?"WIND-UP":f.kind==="summon"?"SUMMON":f.kind==="drain"?"AETHER":f.kind==="shatter"?"GUARD BROKEN":f.kind==="veil"?"DRAW LOST":effectInfo[kindIcon]?.[1]?.toUpperCase()||"BUFF";
+  const amount=f.kind==="fallen"||f.negated||f.kind==="charge"?"":absorbed?String(f.blocked||f.amount):damage?"−"+f.amount:["drain","shatter","veil"].includes(f.kind)?"−"+f.amount:"+"+f.amount;
   const floating=el("span","floating-effect "+kindIcon+" combat-number"+(damage&&f.amount>=20?" heavy":""));floating.style.setProperty("--fx-color",color);floating.style.setProperty("--float-offset",(target.querySelectorAll(".combat-number").length%3-1)*21+"px");
   const content=el("span","number-content");content.append(el("small","number-label",label),el("strong","number-amount",amount));floating.append(el("span","floating-icon",effectInfo[kindIcon]?.[0]||"✧"),content);if(damage&&f.blocked)floating.append(el("small","mitigated-number","⛨ "+f.blocked));target.append(floating);
   setTimeout(()=>{spark.remove();floating.remove();},760);
@@ -361,14 +361,18 @@ function healthReadout(hp,max,guard,kind=""){
  n.append(gauge,line);return n;
 }
 function intentionBadge(kind,amount,target,extra=""){
- const meta={guard:["⛨","Guard"],heal:["♥","Heal"],expose:["◈","Expose"],chill:["❄","Chill"],aegis:["⬡","Aegis"],thorn:["✹","Thorns"],summon:["☄","Summon"],rally:["✦","Rally"],sweep:["⚔","Sweep"],drain:["ϟ","Aether tax"],charge:["◴","Wind-up"]}[kind]||["⚔","Attack"];
+ const meta={guard:["⛨","Guard"],heal:["♥","Heal"],expose:["◈","Expose"],chill:["❄","Chill"],aegis:["⬡","Aegis"],thorn:["✹","Thorns"],summon:["☄","Summon"],rally:["✦","Rally"],sweep:["⚔","Sweep"],drain:["ϟ","Aether tax"],charge:["◴","Wind-up"],flurry:["⚔","Flurry"],rend:["✷","Rend"],siphon:["♥","Siphon"],shatter:["⛨","Shatter"],ward:["⬡","Ward"],veil:["▥","Veil"],fury:["✦","Fury"]}[kind]||["⚔","Attack"];
  const n=el("div","intent "+kind),symbol=el("span","intent-symbol",meta[0]),copy=el("span","intent-copy"),line=el("span","intent-line");line.append(el("strong","intent-value",String(amount)),el("span","intent-label",meta[1]));copy.append(line,el("span","intent-target",target));if(extra)copy.append(el("span","intent-extra",extra));n.append(symbol,copy);
  n.title=meta[1]+" "+amount+" · "+target+(extra?" · "+extra:"");n.dataset.tip=n.title;n.setAttribute("aria-label",n.title);return n;
 }
 function enemyIntent(e){
- const [kind,power]=D.intent(e),targetId=D.intentTarget(run,e),targetName=D.displayName(run,targetId),defender=targetId==="hero"?run.battle:run.allies.find(a=>a.uid===targetId),amount=kind==="attack"?D.attackPower(e,defender,power):kind==="sweep"?D.attackPower(e,run.battle,power):kind==="summon"?Math.min(power,Math.max(0,6-run.battle.enemies.filter(x=>x.hp>0).length)):power;
- const self=["guard","heal","aegis","thorn","charge"].includes(kind),extra=D.enraged(e)?"ENRAGED":kind==="attack"&&defender?.aegis>0?"Aegis negates":kind==="attack"&&(e.weak||e.chill)?"Reduced":"";
- return intentionBadge(kind,amount,kind==="sweep"?"ALL PARTY":kind==="summon"?"Reinforcements":kind==="rally"?"Other foes":kind==="drain"?"Next turn":kind==="charge"?"Sweep soon":self?"Self":"→ "+targetName,extra);
+ const [kind,power]=D.intent(e),targetId=D.intentTarget(run,e),targetName=D.displayName(run,targetId),defender=targetId==="hero"?run.battle:run.allies.find(a=>a.uid===targetId);
+ const damaging=["attack","flurry","rend","siphon","shatter"].includes(kind),first=D.attackPower(e,defender,power),hits=kind==="flurry"?2:kind==="rend"?3:1;
+ const later=D.attackPower({...e,chill:0},{...defender,mark:0},power),amount=hits>1?(first===later?first+"×"+hits:first+"+"+later+"×"+(hits-1)):damaging?first:kind==="sweep"?D.attackPower(e,run.battle,power):kind==="summon"?Math.min(power,Math.max(0,6-run.battle.enemies.filter(x=>x.hp>0).length)):kind==="veil"?Math.min(2,power):power;
+ const self=["guard","heal","aegis","thorn","charge","fury"].includes(kind);
+ const special={flurry:"2 hits",rend:"3 hits",shatter:"Breaks all Guard first",siphon:"Heals HP damage dealt",ward:"All living foes gain Guard",veil:"Fewer cards next turn",fury:"Increases own attack power"}[kind];
+ const extra=[special,D.enraged(e)?"ENRAGED":damaging&&defender?.aegis>0?"Aegis negates one hit":damaging&&(e.weak||e.chill)?"Reduced":""].filter(Boolean).join(" · ");
+ return intentionBadge(kind,amount,kind==="sweep"?"ALL PARTY":kind==="summon"?"Reinforcements":kind==="rally"?"Other foes":kind==="ward"?"All foes":["drain","veil"].includes(kind)?"Next turn":kind==="charge"?"Sweep soon":self?"Self":"→ "+targetName,extra);
 }
 function companionIntent(a){
  const plan=D.allyIntent(run,a);if(!plan)return el("div","intent defeated","Fallen");
@@ -389,7 +393,7 @@ function renderBattle(){
  const center=el("div","arena-center");arena.append(center);
  const foes=el("div","foe-group");
  for(const e of b.enemies){
-  const dead=e.hp===0;const f=button("","combatant enemy"+(e.uid===b.target?" targeted":"")+(dead?" slain":""),()=>{if(!animating&&D.selectTarget(run,e.uid)){S.play("select");save();render()}});f.disabled=dead;f.dataset.unit=e.uid;if(e.rank==="minion")f.classList.add("minion-foe");if(e.rank==="elite")f.classList.add("elite-foe");if(e.rank==="demon"){f.classList.add("demon-foe","regent-foe");if(D.enraged(e))f.classList.add("enraged-foe");}if(e.rank==="boss"){f.classList.add("regent-foe");if(D.enraged(e))f.classList.add("enraged-foe");}if(!dead)f.dataset.dropTarget=e.uid;f.setAttribute("aria-pressed",String(e.uid===b.target));f.setAttribute("aria-label",e.name+" "+e.hp+" HP");if(e.desc)f.title=e.desc;
+  const dead=e.hp===0;const f=button("","combatant enemy"+(e.uid===b.target?" targeted":"")+(dead?" slain":""),()=>{if(!animating&&D.selectTarget(run,e.uid)){S.play("select");save();render()}});f.disabled=dead;f.dataset.unit=e.uid;f.style.setProperty("--foe-idle",(3.4+(e.art%5)*.49)+"s");f.style.setProperty("--foe-phase",(-e.art%7*.37)+"s");if(e.rank==="minion")f.classList.add("minion-foe");if(e.rank==="elite")f.classList.add("elite-foe");if(e.rank==="demon"){f.classList.add("demon-foe","regent-foe");if(D.enraged(e))f.classList.add("enraged-foe");}if(e.rank==="boss"){f.classList.add("regent-foe");if(D.enraged(e))f.classList.add("enraged-foe");}if(!dead)f.dataset.dropTarget=e.uid;f.setAttribute("aria-pressed",String(e.uid===b.target));f.setAttribute("aria-label",e.name+" "+e.hp+" HP");if(e.desc)f.title=e.desc;
   const intent=dead?el("div","intent defeated","Defeated"):enemyIntent(e);
   f.append(intent,sprite(e.art,"enemy-art"),el("h2","",e.name));
   f.append(healthReadout(e.hp,e.maxHp,e.block,"enemy-health"),unitStatuses({poison:e.poison,burn:e.burn,weak:e.weak,vulnerable:e.vulnerable,mark:e.mark,chill:e.chill,thorns:e.thorns,aegis:e.aegis,might:e.rally}));if(e.uid===b.target&&!dead)f.append(el("span","target-caption","◎"));foes.append(f);

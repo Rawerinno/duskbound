@@ -1,6 +1,6 @@
 # Duskbound: Citadel of Embers
 
-**v0.9.0 — Riftfall**
+**v0.10.0 — Menagerie of Dread**
 
 An original single-player fantasy roguelike deckbuilder built in HTML, CSS and JavaScript. No server, dependency installation, account, LLM or network connection is required to play.
 
@@ -12,10 +12,16 @@ An original single-player fantasy roguelike deckbuilder built in HTML, CSS and J
 
 **Portable:** Extract the ZIP and open `index.html`, or clone this repository. Run `python launch.py` from the source directory to launch the same local game.
 
+## Menagerie of Dread
+
+- 18 illustrated new foes spread across the five realms: 10 chamber enemies, 5 elite encounters and 3 summoned creatures.
+- Older foes and Regents gain longer attack patterns. Flurry and Rend strike twice or three times; Shatter removes Guard before attacking; Siphon heals based on HP damage; Ward protects all foes; Veil reduces next-round draw; Fury increases attack power.
+- Larger combat silhouettes, multi-hit previews, new effect colors and individually staggered idle animations.
+
 ## Campaign
 
 - Six playable champions: Vela the Brasswarden, Orren the Glass Oracle, Nymm the Thornspeaker, Irix the Moth Saint, Brann the Iron Kiln and Selka the Red Apothecary. Each has a 13-card starting deck, unique playstyle and signature passive.
-- 200 original cards, including 90 champion-exclusive additions and 39 different foes: 17 ordinary enemies, 14 elite monsters, five Regents, two summoned minions and Vharak the Rift Tyrant. A seeded encounter bag rotates ordinary lead monsters without repeats until the roster is exhausted. Regents enrage below half HP.
+- 200 original cards, including 90 champion-exclusive additions and 57 different foes: 27 ordinary enemies, 19 elite monsters, five Regents, five summoned minions and Vharak the Rift Tyrant. A seeded encounter bag rotates ordinary lead monsters without repeats until the roster is exhausted. Regents enrage below half HP.
 - 55 new universal cards: Aether debt, retained cards, exhaust, scaling multihits, Guard conversion, status harvest, execution, piercing, gold gambles and more. The Rat Duchess begins with five rats; the Bellfounder and Furnace Sovereign summon Kilnlings, the Bone Conductor taxes next-turn Aether, and the Ten-Metre King swings across the entire party. Act HP multipliers: 1.00/1.10/1.20/1.32/1.45; attack multipliers: 1.00/1.08/1.16/1.25/1.35, on top of the original base stats and floor scale.
 - Five distinct acts with sixteen stages each (80 route chambers in a full expedition), three opening chambers per act, irregular branching routes and a unique Regent at each summit. Each numeric or text seed reproduces map topology, events, encounters and rewards for the same decisions. Leave the seed empty for a new randomized run or use the reroll button.
 - Eight room types: Chamber, Event, Elite, Sanctum, Bazaar, Relic Vault, Eclipse Loom and Regent. One unique rare chamber appears on each map, with a different thematic event in each act. Thirty act-specific branching events with costs, outcomes and seeded risks. Acquired cards and relics are shown in dismissible, saved item reveals.

@@ -1,7 +1,7 @@
 /* Quiet, tactile one-shot soundboard with separate UI/combat lanes and bounded polyphony. */
 (()=>{
 "use strict";
-const bank=window.DUSK_SOUND_BANK||{},preloaded={},aliases={
+const bank=window.DUSK_SOUND_BANK||{},preloaded={},aliases={shatter:"guard2",veil:"status2",
  ui:"click",hover:"click",card:"card2",draw:"card2",invalid:"deny",strike:"hit2",enemyAttack:"hit2",spell:"hit2",guard:"guard2",heal:"heal2",buff:"status2",poison:"status2",burn:"status2",damage:"hit2",venom:"status2",scorch:"status2",frailty:"status2",room:"click",event:"reward2",reward:"reward2",recruit:"reward2",defeat:"deny",victory:"reward2",turn:"card2",shop:"reward2",loom:"status2",select:"click",fallen:"fallen",mark:"status2",chill:"status2",vulnerable:"status2",thorns:"hit2",regen:"heal2",aegis:"guard2",summon:"status2",charge:"demon2",drain:"status2",demon:"demon2"
 };
 let enabled=true,volume=.25;try{enabled=localStorage.getItem("duskbound-sound")!=="off";const stored=localStorage.getItem("duskbound-volume");if(stored!==null&&Number.isFinite(Number(stored)))volume=Math.max(0,Math.min(1,Number(stored)));}catch(_){}

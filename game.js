@@ -1,7 +1,7 @@
 /* Duskbound: Citadel of Embers — original deterministic deckbuilder engine. */
 (function(root,factory){if(typeof module==="object"&&module.exports)module.exports=factory();else root.Duskbound=factory();})(typeof globalThis!=="undefined"?globalThis:this,function(){
 "use strict";
-const VERSION="0.9.0", MAX_ENERGY=3, FLOORS=16, LANES=5;
+const VERSION="0.10.0", MAX_ENERGY=3, FLOORS=16, LANES=5;
 const DEMON_CHANCE=.03;
 const POTION_SLOTS=3,POTION_CHANCES=Object.freeze({battle:.35,elite:.65,boss:1,demon:1});
 const POTIONS=Object.freeze({
@@ -328,6 +328,54 @@ ACTS[2].regent.patterns=[["summon",2],["attack",25],["rally",4],["sweep",23]];
 ACTS[2].regent.frenzy=[["sweep",27],["summon",1],["attack",29],["expose",2]];
 ACTS[3].regent.patterns=[["drain",1],["attack",13],["sweep",23],["chill",8]];
 ACTS[3].regent.frenzy=[["sweep",28],["expose",3],["drain",2],["attack",35]];
+// Menagerie: each realm gains two ordinary foes and a dedicated elite.
+const BESTIARY=[
+ [
+  {...monster("waxknight","Candlecrypt Knight",51,35,[["shatter",6],["guard",8],["flurry",5],["summon",1],["attack",13]],"Cracks Guard, then calls a wax revenant."),summon:"waxskull"},
+  monster("mothhound","Gloam Hound",52,30,[["flurry",5],["chill",3],["siphon",9],["attack",13]],"A winged hound that feeds on unguarded wounds."),
+  monster("carrionlion","The Carrion Crown",53,90,[["fury",2],["flurry",9],["shatter",12],["guard",18],["rend",7]],"Its chain flail batters Guard and strikes repeatedly.")
+ ],[
+  monster("boghag","The Fen Widow",54,44,[["veil",1],["expose",1],["siphon",12],["ward",9],["attack",15]],"Steals your next draw and shields her kin."),
+  monster("mirrorleech","Mirror Lamprey",55,45,[["siphon",12],["flurry",6],["heal",8],["attack",16]],"Drinks the life it tears from its victims."),
+  monster("marshblade","The Mire Executioner",56,102,[["shatter",12],["guard",16],["flurry",10],["fury",2],["sweep",18]],"The swamp's executioner destroys Guard before its killing sequence.")
+ ],[
+  {...monster("furnacepriest","Censer Priest",57,47,[["summon",1],["ward",10],["veil",1],["siphon",14],["attack",18]],"Summons clockwork vermin and shields the congregation."),summon:"clockmite"},
+  monster("chainbeast","Iron Chainbeast",58,56,[["flurry",7],["shatter",10],["guard",13],["rend",6]],"A many-legged engine of chained blades."),
+  {...monster("siegeclock","The Siege Clock",59,118,[["summon",2],["ward",12],["rend",8],["charge",1],["sweep",24],["fury",2]],"Deploys clockwork mites before its siege hammers descend."),summon:"clockmite"}
+ ],[
+  monster("glassdragon","Astral Bone Drake",60,58,[["sweep",11],["chill",5],["flurry",8],["aegis",1],["attack",21]],"A glass-boned dragon that freezes its prey."),
+  monster("bellsiren","Gravebell Siren",61,53,[["veil",2],["siphon",14],["ward",10],["expose",2],["attack",17]],"Her funeral song hides cards from your next hand."),
+  monster("orbitalwarden","The Orbital Warden",62,126,[["aegis",1],["rend",9],["shatter",16],["ward",15],["fury",3],["sweep",22]],"Orbiting blades hammer through defenses.")
+ ],[
+  monster("voidbutcher","Void Butcher",63,68,[["shatter",15],["siphon",17],["flurry",10],["fury",2],["attack",24]],"Rips away Guard and feasts on the resulting wounds."),
+  {...monster("eclipseharvester","Eclipse Harvester",64,60,[["summon",1],["veil",2],["siphon",19],["ward",13],["attack",23]],"Harvests memories, summoning larvae from the dark."),summon:"voidlarva"},
+  {...monster("abyssalemperor","The Abyssal Emperor",65,148,[["summon",2],["fury",3],["rend",11],["drain",1],["shatter",18],["sweep",27]],"A six-armed sovereign who calls void larvae and grows more furious."),summon:"voidlarva"}
+ ]
+];
+Object.assign(SUMMONS,{
+ waxskull:monster("waxskull","Wax Revenant",66,15,[["guard",3],["flurry",3],["attack",6]],"A restless skull held together by wax."),
+ clockmite:monster("clockmite","Clockwork Mite",67,17,[["flurry",4],["ward",3],["attack",7]],"A small clockwork predator."),
+ voidlarva:monster("voidlarva","Void Larva",68,22,[["chill",3],["siphon",7],["attack",9]],"A young parasite from beyond the eclipse.")
+});
+for(const [i,newFoes] of BESTIARY.entries()){
+ ACTS[i].normal.push(...newFoes.slice(0,2));ACTS[i].elites.push(newFoes[2]);
+}
+// Extend older enemies' identities without replacing their opening moves.
+const EXTRA_MOVES={
+ thorn:[["thorn",2],["flurry",5]],crab:[["shatter",7],["guard",12]],ferry:[["siphon",9],["veil",1]],wyrm:[["sweep",10],["fury",2]],serpent:[["rend",4],["chill",3]],
+ justiciar:[["shatter",13],["flurry",9]],matriarch:[["veil",1],["siphon",13]],colossus:[["fury",3],["shatter",15]],
+ reedlurker:[["flurry",6],["ward",7]],mirewraith:[["veil",1],["siphon",10]],leech:[["siphon",12],["rend",4]],spine:[["rend",7],["ward",8]],jaw:[["shatter",14],["fury",2]],
+ imp:[["flurry",6],["fury",1]],hound:[["rend",5],["shatter",9]],anvil:[["ward",10],["shatter",10]],crucible:[["rend",8],["fury",2]],slag:[["shatter",16],["sweep",22]],
+ starmoth:[["veil",1],["flurry",7]],stargazer:[["ward",10],["veil",1]],mantis:[["rend",6],["shatter",12]],chimera:[["siphon",17],["flurry",11]],scorpion:[["rend",8],["shatter",15]],
+ voidwolf:[["flurry",9],["siphon",17]],faceless:[["shatter",15],["veil",1]],crawler:[["rend",6],["ward",12]],gryphon:[["sweep",23],["fury",3]],abyssknight:[["shatter",19],["rend",10]],
+ ratduchess:[["ward",8],["veil",1]],bellfounder:[["ward",12],["shatter",14]],boneconductor:[["veil",2],["rend",9]],
+ monarch:[["shatter",12],["flurry",10]],mirequeen:[["siphon",18],["veil",1]],furnacesovereign:[["ward",14],["rend",9]],lichregent:[["veil",2],["rend",10]],voidking:[["shatter",20],["rend",12]]
+};
+for(const realm of ACTS)for(const e of [...realm.normal,...realm.elites,realm.regent])if(EXTRA_MOVES[e.id])e.patterns.push(...EXTRA_MOVES[e.id]);
+for(const realm of ACTS)realm.regent.frenzy.push(["fury",2]);
+const DAMAGE_MOVES=["attack","sweep","flurry","rend","siphon","shatter"];
+const SCALED_MOVES=[...DAMAGE_MOVES,"guard","ward"];
+const MULTI_HITS={flurry:2,rend:3};
 // Later chambers are progressively more dangerous, not retroactively changed in old saves.
 const ACT_HP_SCALE=[1,1.10,1.20,1.32,1.45],ACT_POWER_SCALE=[1,1.08,1.16,1.25,1.35];
 // Vharak invades an otherwise ordinary route chamber. Early manifestations are weaker;
@@ -609,7 +657,7 @@ function makeEnemy(s,e,rank,uid){
   const severity=Math.min(1,.52+act*.21+tier*.045),demonHp=Math.round(hp*severity);
   return {id:e.id,uid,name:e.name,art:e.art,rank,hp:demonHp,maxHp:demonHp,block:0,poison:(h.bonus.poison||0)+relicSum(s,"openingVenom"),burn:relicSum(s,"openingScorch"),weak:relicSum(s,"openingFrailty"),vulnerable:relicSum(s,"openingExposed"),mark:relicSum(s,"openingMark"),chill:relicSum(s,"openingChill"),thorns:0,aegis:0,regen:0,pattern:e.patterns.map(([k,v])=>[k,["attack","guard","sweep"].includes(k)?Math.max(1,Math.round((v+power)*ACT_POWER_SCALE[act]*severity)):v]),frenzy:e.frenzy.map(([k,v])=>[k,["attack","guard","sweep"].includes(k)?Math.max(1,Math.round((v+power)*ACT_POWER_SCALE[act]*severity)):v]),step:0,desc:e.desc};
  }
- const scaled=p=>p.map(([k,v])=>[k,["attack","guard","sweep"].includes(k)?Math.round((v+(minion?0:power))*ACT_POWER_SCALE[act]):v]);
+ const scaled=p=>p.map(([k,v])=>[k,SCALED_MOVES.includes(k)?Math.round((v+(minion?0:MULTI_HITS[k]?Math.ceil(power/MULTI_HITS[k]):power))*ACT_POWER_SCALE[act]):v]);
  return {id:e.id,uid,name:e.name,art:e.art,rank,hp,maxHp:hp,block:0,poison:(h.bonus.poison||0)+relicSum(s,"openingVenom"),burn:relicSum(s,"openingScorch"),weak:relicSum(s,"openingFrailty"),vulnerable:relicSum(s,"openingExposed"),mark:relicSum(s,"openingMark"),chill:relicSum(s,"openingChill"),thorns:0,aegis:0,regen:0,pattern:scaled(e.patterns),frenzy:e.frenzy?scaled(e.frenzy):null,step:0,...(e.summon?{summon:e.summon}:{}),...(e.desc?{desc:e.desc}:{})};
 }
 function summonEnemies(s,e,count){
@@ -634,7 +682,7 @@ function hitPower(target,n){n=Math.max(0,n);if(!n)return 0;return Math.floor((n+
 function damage(e,n,pierce=false){if(n<=0)return 0;if(e.aegis>0){e.aegis--;return 0;}const before=e.hp,impact=hitPower(e,n);e.mark=0;const blocked=pierce?0:Math.min(e.block,impact);e.block-=blocked;e.hp=Math.max(0,e.hp-(impact-blocked));return before-e.hp;}
 function note(s,msg){s.battle.log.unshift(msg);s.battle.log=s.battle.log.slice(0,18);}
 function enraged(e){return ["boss","demon"].includes(e.rank)&&e.frenzy?.length&&e.hp*2<=e.maxHp;}
-function intent(e){const pattern=enraged(e)?e.frenzy:e.pattern,[kind,power]=pattern[e.step%pattern.length];const rage=Math.floor(e.step/3)*(e.rank==="demon"?3:e.rank==="boss"?2:e.rank==="elite"?2:1);return [kind,power+(["attack","sweep"].includes(kind)?rage+(e.rally||0):0)];}
+function intent(e){const pattern=enraged(e)?e.frenzy:e.pattern,[kind,power]=pattern[e.step%pattern.length];const rage=Math.floor(e.step/3)*(e.rank==="demon"?3:e.rank==="boss"?2:e.rank==="elite"?2:1);return [kind,power+(DAMAGE_MOVES.includes(kind)?Math.ceil((rage+(e.rally||0))/(MULTI_HITS[kind]||1)):0)];}
 function attackPower(e,defender,power=intent(e)[1]){return hitPower(defender||{},Math.max(0,Math.floor(power*(e.weak ? .75 : 1))-(e.chill||0)));}
 function selectTarget(s,uid){if(s.phase!=="battle"||!alive(s.battle).some(e=>e.uid===uid))return false;s.battle.target=uid;return true;}
 function hostile(e){return !!(e.damage||e.poison||e.burn||e.weak||e.vulnerable||e.mark||e.chill||e.harvest||e.execute);}
@@ -841,7 +889,16 @@ function endTurn(s){
   if(e.burn&&e.hp>0){const before=e.hp;e.hp=Math.max(0,e.hp-e.burn);dealt(s,before-e.hp);fx(s,e.uid,e.uid,"burn",before-e.hp);note(s,e.name+" suffers "+e.burn+" Scorch.");e.burn=Math.max(0,e.burn-2);}
   if(e.hp===0)continue;
   const [kind,power]=intent(e),targetId=intentions.get(e.uid)||"hero",a=partyUnit(s,targetId),target=a?a.uid:"hero",name=a?displayName(s,targetId):hero(s).name,unit=a||b;
-  if(kind==="attack"){const hit=attackPower(e,unit,power);unit.mark=0;e.chill=0;const lost=hurtParty(s,target,hit,e.uid);note(s,e.name+" → "+name+" · "+lost+" HP");if(hit>0)reflectToEnemy(s,e,target,unit.thorns||0);}
+  if(["attack","flurry","rend","siphon","shatter"].includes(kind)){
+   if(kind==="shatter"&&unit.block>0){const removed=unit.block;unit.block=0;fx(s,e.uid,target,"shatter",removed);note(s,e.name+" shatters "+removed+" Guard on "+name+".");}
+   let total=0;
+   for(let i=0;i<(MULTI_HITS[kind]||1);i++){
+    if(s.hp<=0||e.hp<=0||(a&&a.hp<=0))break;
+    const hit=attackPower(e,unit,power);unit.mark=0;e.chill=0;total+=hurtParty(s,target,hit,e.uid);if(hit>0)reflectToEnemy(s,e,target,unit.thorns||0);
+   }
+   if(kind==="siphon"&&total>0&&e.hp>0){const before=e.hp;e.hp=Math.min(e.maxHp,e.hp+total);fx(s,e.uid,e.uid,"heal",e.hp-before);}
+   note(s,e.name+" → "+name+" · "+total+" HP"+(kind==="flurry"||kind==="rend"?" (combo)":""));
+  }
   if(kind==="sweep"){
    const chill=e.chill||0;
    for(const [uid,u] of [["hero",b],...s.allies.filter(x=>x.hp>0).map(x=>[x.uid,x])]){
@@ -851,6 +908,9 @@ function endTurn(s){
    e.chill=0;note(s,e.name+" sweeps across the party!");
   }
   if(kind==="summon")summonEnemies(s,e,power);
+  if(kind==="fury"){e.rally=(e.rally||0)+power;fx(s,e.uid,e.uid,"buff",power);note(s,e.name+" grows furious.");}
+  if(kind==="veil"){b.drawDebt=(b.drawDebt||0)+power;fx(s,e.uid,"hero","veil",power);note(s,e.name+" obscures "+power+" cards next draw.");}
+  if(kind==="ward"){for(const other of alive(b))other.wardBank=(other.wardBank||0)+power;note(s,e.name+" wards every foe.");}
   if(kind==="rally"){for(const other of alive(b))if(other.uid!==e.uid){other.rally=(other.rally||0)+power;fx(s,e.uid,other.uid,"buff",power);}note(s,e.name+" empowers its legion.");}
   if(kind==="drain"){b.bankEnergy=(b.bankEnergy||0)-power;fx(s,e.uid,"hero","drain",power);note(s,e.name+" steals "+power+" Aether from next turn.");}
   if(kind==="charge"){fx(s,e.uid,e.uid,"charge",power);note(s,e.name+" raises its weapon. A devastating sweep is coming.");}
@@ -861,10 +921,11 @@ function endTurn(s){
   if(e.weak)e.weak--;if(e.vulnerable)e.vulnerable--;e.step++;
   if(s.hp===0)break;
  }
+ for(const e of alive(b))if(e.wardBank){e.block+=e.wardBank;fx(s,e.uid,e.uid,"guard",e.wardBank);e.wardBank=0;}
  // Exposed on the party lasts until an enemy phase has been survived; Chill persists until an attack.
  for(const unit of [b,...s.allies])if(priorExposure.get(unit)>0&&unit.vulnerable>0)unit.vulnerable--;
  check(s);if(s.phase!=="battle")return true;
- b.turn++;const third=b.turn%3===0;b.energy=Math.max(0,MAX_ENERGY+relicSum(s,"roundEnergy")+(third?relicSum(s,"thirdRoundEnergy"):0)+(b.bankEnergy||0));b.bankEnergy=0;b.block=relicSum(s,"roundGuard")+(third?relicSum(s,"thirdRoundGuard"):0)+(b.bankGuard||0);b.bankGuard=0;if(third)b.might+=relicSum(s,"thirdRoundMight");relicHeal(s,relicSum(s,"roundHeal"));b.roundCards=0;b.roundGuard=0;b.roundDamage=0;for(const a of s.allies)a.block=0;for(const [uid,u] of [["hero",b],...s.allies.map(a=>[a.uid,a])])if(u.regen>0){const healed=healUnit(s,uid,u.regen);u.regen--;if(healed)fx(s,uid,uid,"heal",healed);}draw(s,Math.max(0,5-b.hand.length)+relicSum(s,"roundDraw")+(third?relicSum(s,"thirdRoundDraw"):0));if(!alive(b).some(e=>e.uid===b.target))b.target=alive(b)[0]?.uid||null;note(s,"Round "+b.turn+" · your move.");return true;
+ b.turn++;const third=b.turn%3===0;b.energy=Math.max(0,MAX_ENERGY+relicSum(s,"roundEnergy")+(third?relicSum(s,"thirdRoundEnergy"):0)+(b.bankEnergy||0));b.bankEnergy=0;b.block=relicSum(s,"roundGuard")+(third?relicSum(s,"thirdRoundGuard"):0)+(b.bankGuard||0);b.bankGuard=0;if(third)b.might+=relicSum(s,"thirdRoundMight");relicHeal(s,relicSum(s,"roundHeal"));b.roundCards=0;b.roundGuard=0;b.roundDamage=0;for(const a of s.allies)a.block=0;for(const [uid,u] of [["hero",b],...s.allies.map(a=>[a.uid,a])])if(u.regen>0){const healed=healUnit(s,uid,u.regen);u.regen--;if(healed)fx(s,uid,uid,"heal",healed);}draw(s,Math.max(0,Math.max(3,5-Math.min(2,b.drawDebt||0))-b.hand.length)+relicSum(s,"roundDraw")+(third?relicSum(s,"thirdRoundDraw"):0));b.drawDebt=0;if(!alive(b).some(e=>e.uid===b.target))b.target=alive(b)[0]?.uid||null;note(s,"Round "+b.turn+" · your move.");return true;
 }
 function addCard(s,id){if(!CARDS[id])return false;s.deck.push({id,uid:s.nextUid++,up:false});advance(s,"cards");return true;}
 function grantRelic(s,id){const r=RELICS.find(r=>r.id===id);if(!r||s.relics.includes(id))return false;s.relics.push(id);advance(s,"relics");if(r.kind==="maxHP"){s.maxHp+=r.amount;healHero(s,r.amount);}if(r.kind==="gainGold")s.gold+=r.amount;return true;}
@@ -911,11 +972,11 @@ function applyEffects(s,e,changes){
  if(e.relic||e.eclipse){const id=e.eclipse?"eclipse":pick(s,regularRelics(s))?.id;if(id&&grantRelic(s,id))changes.push("Relic: "+RELICS.find(r=>r.id===id).name);else{s.gold+=25;changes.push("+25 embers");}}
 }
 function chooseEvent(s,i){if(!canChoose(s,i))return false;const event=eventData(s),choice=event.choices[i],changes=[],oldCards=new Set(s.deck.map(c=>c.uid)),oldRelics=new Set(s.relics);applyEffects(s,choice.effects,changes);if(s.phase==="event")advance(s,"events");s.history.push(event.name+" — "+choice.name+(changes.length?": "+changes.join(" · "):""));s.eventResult={name:event.name,choice:choice.name,changes:changes.length?changes:["No change."],items:[...s.deck.filter(c=>!oldCards.has(c.uid)).map(c=>({kind:"card",card:{...c}})),...s.relics.filter(id=>!oldRelics.has(id)).map(id=>({kind:"relic",id}))]};return leave(s);}
-function validSave(s){return !!(s&&[VERSION,"0.8.0","0.7.0","0.6.1","0.6.0","0.5.0","0.4.0","0.3.1","0.3.0","0.2.1","0.2.0","0.1.0"].includes(s.version)&&HEROES.some(h=>h.id===s.heroId)&&Array.isArray(s.deck)&&s.deck.every(c=>CARDS[c.id])&&Array.isArray(s.map)&&Array.isArray(s.path)&&["map","battle","reward","regent","camp","shop","cache","event","loom","victory","defeat"].includes(s.phase)&&Number.isFinite(s.hp)&&s.hp>=0);}
+function validSave(s){return !!(s&&[VERSION,"0.9.0","0.8.0","0.7.0","0.6.1","0.6.0","0.5.0","0.4.0","0.3.1","0.3.0","0.2.1","0.2.0","0.1.0"].includes(s.version)&&HEROES.some(h=>h.id===s.heroId)&&Array.isArray(s.deck)&&s.deck.every(c=>CARDS[c.id])&&Array.isArray(s.map)&&Array.isArray(s.path)&&["map","battle","reward","regent","camp","shop","cache","event","loom","victory","defeat"].includes(s.phase)&&Number.isFinite(s.hp)&&s.hp>=0);}
 function migrateSave(s){
  if(!validSave(s))return null;
  if(!Array.isArray(s.allies))s.allies=[];
- if(![VERSION,"0.8.0","0.7.0","0.6.1","0.6.0","0.5.0","0.4.0","0.3.1","0.3.0"].includes(s.version)){
+ if(![VERSION,"0.9.0","0.8.0","0.7.0","0.6.1","0.6.0","0.5.0","0.4.0","0.3.1","0.3.0"].includes(s.version)){
   for(let i=0;i<s.map.length;i++)for(const n of s.map[i]){n.x=s.map[i].length===1?50:9+(n.col/(s.map[i].length-1))*82;n.y=0;n.next=(s.map[i+1]||[]).filter(m=>m.type==="boss"||Math.abs(n.col-m.col)<=1).map(m=>m.id);}
   s.quests=s.allies.length?[]:makeQuests(s);s.boons=[];s.eventHistory=[];s.explored=[];
   if(s.battle){Object.assign(s.battle,{fx:[],roundCards:0,roundGuard:0,roundDamage:0,lostHP:0});}
