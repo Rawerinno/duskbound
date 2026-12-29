@@ -1,7 +1,7 @@
 const test=require("node:test"),assert=require("node:assert/strict"),D=require("../game.js");
 const start=(hero="vela",seed=42)=>{const s=D.createRun(hero,seed);assert.ok(D.enter(s,"0-0"));return s};
-test("six champions, 203 cards, solo start and two unique contracts",()=>{
- assert.equal(D.HEROES.length,6);assert.equal(Object.keys(D.CARDS).length,203);assert.equal(D.ENEMIES.length,6);assert.equal(D.QUESTS.length,12);assert.equal(D.EVENTS.length,50);
+test("six champions, 275 cards, solo start and two unique contracts",()=>{
+ assert.equal(D.HEROES.length,6);assert.equal(Object.keys(D.CARDS).length,275);assert.equal(D.ENEMIES.length,6);assert.equal(D.QUESTS.length,12);assert.equal(D.EVENTS.length,50);
  for(const h of D.HEROES){const s=D.createRun(h.id,42);assert.equal(s.hp,h.hp);assert.equal(s.deck.length,13);assert.ok(D.validSave(s));assert.equal(s.map.length,16);assert.equal(s.allies.length,0);assert.equal(s.quests.length,2);assert.notEqual(D.questDef(s.quests[0]).ally,D.questDef(s.quests[1]).ally);}
 });
 test("1000 seeds: three opening battles, irregular connected DAG, all room types and only one Loom",()=>{
@@ -38,9 +38,9 @@ test("combat reward, room routing and boss completion",()=>{
 });
 test("dedicated elite monsters are stronger, unique, and never found in ordinary chambers",()=>{
  const s=start();const e=s.battle.enemies[0],base=D.ACTS[0].normal.find(x=>x.id===e.id);assert.ok(e.maxHp>base.hp);assert.ok(e.pattern[0][1]>base.patterns[0][1]);
- const seen=new Set(),normalIds=new Set(D.ACTS[0].normal.map(e=>e.id));assert.equal(D.ELITES.length,4);
+ const seen=new Set(),normalIds=new Set(D.ACTS[0].normal.map(e=>e.id));assert.equal(D.ELITES.length,5);
  for(let seed=0;seed<100;seed++){const a=D.createRun("vela",seed),node=a.map.flat().find(n=>n.type==="elite");a.floor=node.row;a.path=[a.map[node.row-1].find(n=>n.next.includes(node.id)).id];a.demonRng=1234;assert.ok(D.enter(a,node.id));assert.equal(a.battle.enemies.length,1);const elite=a.battle.enemies[0];seen.add(elite.id);assert.ok(!normalIds.has(elite.id));assert.ok(elite.maxHp>D.ELITES.find(n=>n.id===elite.id).hp);assert.ok(elite.art>=16);}
- assert.equal(seen.size,4);
+ assert.equal(seen.size,5);
 });
 test("sanctum healing, upgrades, attune, purge and shop",()=>{
  const s=D.createRun("selka",5);s.phase="camp";s.room={type:"camp"};s.hp=10;D.rest(s);assert.equal(s.hp,25);
@@ -117,7 +117,7 @@ test("new quests are randomized independently of the world and persist on migrat
 });
 
 test("five acts are distinct, with ten exclusive events, dedicated enemies and five rare chambers",()=>{
- assert.equal(D.ACTS.length,5);assert.equal(D.ALL_ENEMIES.length,57);assert.equal(new Set(D.ALL_ENEMIES.map(e=>e.id)).size,57);assert.equal(new Set(D.ACTS.flatMap(a=>a.events)).size,50);assert.equal(D.LOOMS.length,5);
+ assert.equal(D.ACTS.length,5);assert.equal(D.ALL_ENEMIES.length,69);assert.equal(new Set(D.ALL_ENEMIES.map(e=>e.id)).size,69);assert.equal(new Set(D.ACTS.flatMap(a=>a.events)).size,50);assert.equal(D.LOOMS.length,5);
  for(let act=0;act<5;act++){const realm=D.ACTS[act],s=D.createRun("vela",act,5);s.act=act;const seen=new Set();
   for(let n=0;n<realm.normal.length;n++){const node=s.map[0][0];s.path=[];s.floor=0;s.phase="map";node.type="battle";s.demonRng=1234;assert.ok(D.enter(s,node.id));seen.add(s.battle.enemies[0].id);assert.ok(realm.normal.some(e=>e.id===s.battle.enemies[0].id));}
   assert.equal(seen.size,realm.normal.length);

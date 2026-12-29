@@ -960,3 +960,24 @@ body[data-phase=battle] .topbar{background:linear-gradient(90deg,#172c34f2,#1323
  .battle-screen .hand:has(.hand-slot:nth-child(6)) .hand-card .effect-icon{font-size:10px}
  .battle-screen .hand-card .card-effects .wild-key{font-size:8px;padding:1px 2px}
 }
+
+/* Nightfall: transaction receipt, readable combat keywords and distinct enemy telegraphs. */
+#modal[data-event-reveal]{width:min(510px,94vw);max-height:92dvh;overflow:auto}
+.event-reveal{gap:9px;padding-top:5px}
+.event-reveal .reveal-event-name{font-size:clamp(12px,1.3vw,16px);font-weight:650;color:#f2d8a8}
+.event-reveal .reveal-card{height:min(298px,37vh);width:min(215px,62vw)}
+.event-receipt{width:100%;display:grid;gap:6px;max-height:24vh;overflow:auto;padding:2px 6px 2px 1px;scrollbar-color:#bc9b64 #1a2327}
+.receipt-row{display:grid;gap:3px;padding:8px 11px;background:linear-gradient(90deg,#2c3b39,#1c282d);border:1px solid #aa95614f;border-left:3px solid #d6b46f;border-radius:6px}
+.receipt-label{font-size:10px;font-weight:800;letter-spacing:.07em;color:#d9ba84;text-transform:uppercase}
+.receipt-values{display:flex;align-items:center;gap:8px;flex-wrap:wrap;font-size:14px}
+.receipt-before{color:#c0c6c5}.receipt-arrow{color:#e0bb7a}.receipt-after{color:#f3efd9}
+.receipt-description,.receipt-note{font-size:12px;line-height:1.35;color:#e5ded2;margin:0}
+.receipt-note{padding:7px 10px;background:#1f2c30;border-radius:6px}
+.event-reveal .reveal-dismiss{width:100%;min-height:40px}
+.battle-screen .intent.brand{--intent-color:#ffbe87}
+.battle-screen .intent.disarm{--intent-color:#a6d9fc}
+.battle-screen .intent.corrupt{--intent-color:#ddb1fe}
+.battle-screen .intent.crush{--intent-color:#ff9294}
+.battle-screen .intent.howl{--intent-color:#f6cb84}
+.battle-screen .hand-card .card-effects .wild-key{font-weight:750;color:#ffedc8;background:#2c242b;border-color:#c99860a0;font-size:clamp(9px,.88vw,13px)}
+@media(max-height:650px){.event-reveal .reveal-card{height:32vh}.event-receipt{max-height:22vh}.receipt-row{padding:5px 8px}.receipt-values{font-size:12px}}

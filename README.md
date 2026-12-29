@@ -1,8 +1,15 @@
 # Duskbound: Citadel of Embers
 
-**v0.12.0 — Clarity and Consequence**
+**v0.13.0 — Nightfall Menagerie**
 
 An original single-player fantasy roguelike deckbuilder built in HTML, CSS and JavaScript. No server, dependency installation, account, LLM or network connection is required to play.
+
+### Nightfall Menagerie (v0.13.0)
+- 72 new champion-exclusive discoveries (12 each), bringing the deck catalogue to 275 cards. Original existing illustrations are reused by the new cards.
+- 12 new hand-painted enemy designs: mimic, wax gargoyle, stained-glass spider, puppet, fungal crocodile, three-headed swamp choir, walking guillotine, mechanical broodmother, boiler fiend, crystal bishop, lunar medusa and eclipse hydra. 69 distinct foes overall.
+- Veil/Vex removed. Brand adds Mark and Exposed, Disarm steals Might and adds Chill, Curse adds encounter-only Ashen Debt cards (max four active), Crush destroys Aegis before attacking, and Howl empowers the whole enemy group and exposes the hero.
+- Persistent, dismissible receipts show actual card modifications and acquisitions, HP, embers, relics and potions after events, Regent rewards, bazaars and treasure vaults. Sanctum rites retain their dedicated before/after cards and vitality displays. Old saves migrate without restarting the run.
+
 
 ## Play
 

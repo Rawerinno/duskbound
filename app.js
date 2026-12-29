@@ -94,28 +94,34 @@ function potionSpoil(){
  return box;
 }
 function update(){
- const boons=run?.boons?.splice(0)||[],previous=run?.eventResult;
- if(previous&&!previous.items?.length)run.eventResult=null;save();render();
+ const boons=run?.boons?.splice(0)||[];save();render();
  if(boons.length){S.play("recruit");notify(boons.join(" & ")+" joined your party!");}
- else if(previous&&!previous.items?.length){S.play("event");notify(previous.changes.join(" · "));}
 }
-// Event gains are already committed and saved. Acknowledging never awards them twice.
+// Transactions are already committed and saved. Receipts acknowledge the exact outcome.
 function revealEventItem(){
- const result=run?.eventResult, item=result?.items?.[0];if(!item||view!=="run"||$("modal").open)return;
+ const result=run?.eventResult,item=result?.items?.[0];if(!result||view!=="run"||$("modal").open)return;
  const wrap=el("div","event-reveal"),dismiss=()=>{$("modal").close()};
  wrap.append(el("p","reveal-event-name",result.name+" · "+result.choice));
- if(item.kind==="card"){
+ if(item?.kind==="card"){
   const card=renderCard(item.card,dismiss,true);card.classList.add("reveal-card");card.setAttribute("aria-label","Acquired "+D.cardData(item.card).name+" — click to dismiss");wrap.append(card);
- }else{
+ }else if(item?.kind==="relic"){
   const r=D.RELICS.find(x=>x.id===item.id),n=button("","reveal-relic",dismiss);n.setAttribute("aria-label","Acquired "+r.name+" — click to dismiss");n.append(relicArt(r.id,"relic-reveal-art"),el("h3","",r.name),el("p","",r.text));wrap.append(n);
+ }else if(result.modified?.length===1){
+  const m=result.modified[0],card=renderCard(m.card,dismiss,true);card.classList.add("reveal-card");card.setAttribute("aria-label",m.change+" "+D.cardData(m.card).name+" — click to dismiss");wrap.append(card);
  }
- wrap.append(button(result.items.length>1?"Continue · "+(result.items.length-1)+" more":"Continue","primary reveal-dismiss",dismiss));
- $("modal").dataset.eventReveal="true";openModal(item.kind==="card"?"Card acquired":"Relic acquired",wrap);
+ const receipt=el("div","event-receipt");receipt.setAttribute("aria-label","What changed");
+ if(result.details?.length){
+  for(const d of result.details){const row=el("div","receipt-row"),copy=el("div","receipt-values");copy.append(el("span","receipt-before",d.before),el("span","receipt-arrow","→"),el("strong","receipt-after",d.after));row.append(el("span","receipt-label",d.label),copy);if(d.description)row.append(el("p","receipt-description",d.description));receipt.append(row);}
+  for(const c of result.changes||[])if(/^Fortune |^Nothing to alter/.test(c))receipt.append(el("p","receipt-note",c));
+ }else for(const c of result.changes||[])receipt.append(el("p","receipt-note",c));
+ if(!receipt.childElementCount)receipt.append(el("p","receipt-note","No remaining changes."));
+ wrap.append(receipt,button((result.items?.length||0)>1?"Continue · "+(result.items.length-1)+" more":"Continue","primary reveal-dismiss",dismiss));
+ $("modal").dataset.eventReveal="true";openModal(item?.kind==="card"?"Card acquired":item?.kind==="relic"?"Relic acquired":"Choice resolved",wrap);
 }
 $("modal").addEventListener("close",()=>{
  if($("modal").dataset.eventReveal!=="true")return;delete $("modal").dataset.eventReveal;
- const result=run?.eventResult;if(!result?.items?.length)return;
- result.items.shift();if(result.items.length){save();revealEventItem();}else{run.eventResult=null;save();notify(result.changes.join(" · "));}
+ const result=run?.eventResult;if(!result)return;
+ if(result.items?.length)result.items.shift();if(result.items?.length){save();revealEventItem();}else{run.eventResult=null;save();}
 });
 function openModal(title,content){$("modal-title").textContent=title;$("modal-body").replaceChildren(content);if(!$("modal").open)$("modal").showModal();}
 $("close").onclick=()=>$("modal").close();
@@ -198,7 +204,7 @@ function renderMap(){
  requestAnimationFrame(()=>{drawRoutes();focusFloor(run.floor)});if(typeof ResizeObserver!=="undefined"){mapObserver=new ResizeObserver(()=>{drawRoutes();if(follow)focusFloor(run.floor)});mapObserver.observe(map);mapObserver.observe(scroll);}
 }
 function meter(value,max,cls=""){const p=el("progress",cls);p.value=value;p.max=max;return p;}
-const effectInfo={damage:["⚔","Damage"],block:["⛨","Guard"],heal:["♥","Heal"],poison:["☠","Venom"],burn:["♨","Scorch"],weak:["▼","Frailty"],draw:["▥","Draw"],energy:["ϟ","Aether"],might:["✦","Might"],self:["−♥","Self hit"],vulnerable:["◈","Exposed"],mark:["◎","Mark"],chill:["❄","Chill"],thorns:["✹","Thorns"],regen:["✚","Renewal"],aegis:["⬡","Aegis"],drain:["◉","Drain"],shatter:["⛨","Shatter"],veil:["▥","Veil"]};
+const effectInfo={damage:["⚔","Damage"],block:["⛨","Guard"],heal:["♥","Heal"],poison:["☠","Venom"],burn:["♨","Scorch"],weak:["▼","Frailty"],draw:["▥","Draw"],energy:["ϟ","Aether"],might:["✦","Might"],self:["−♥","Self hit"],vulnerable:["◈","Exposed"],mark:["◎","Mark"],chill:["❄","Chill"],thorns:["✹","Thorns"],regen:["✚","Renewal"],aegis:["⬡","Aegis"],drain:["◉","Drain"],shatter:["⛨","Shatter"],brand:["◎","Brand"],disarm:["⚒","Disarm"],corrupt:["▥","Curse"],crush:["⬡","Crush"],howl:["✦","Howl"]};
 const effectHelp={
  damage:"Damage reduces HP after Guard absorbs it.",block:"Guard absorbs ordinary damage. It expires at the start of your next turn (or the enemy's next action).",heal:"Restores actual HP up to maximum. Fallen companions can only return by choosing Rekindle at a Sanctum.",
  poison:"Venom deals its current stack count as damage ignoring Guard before the enemy acts. Then it loses 1 stack.",burn:"Scorch deals its current stack count as damage ignoring Guard before the enemy acts. Then it loses 2 stacks.",weak:"Frailty reduces the next enemy attack by 25% while active; loses 1 stack after each enemy action.",
@@ -234,7 +240,7 @@ function renderCard(c,onClick,preview=false){
  }n.append(effects);
  if(data.wild){
   n.classList.add("wild-card");const e=data.effects,shorts=[
-   e.hits&&"×"+e.hits+" hits",e.pierce&&"Pierce",e.execute&&"Finish ≤"+e.execute+"%",e.harvest&&"Harvest ×"+e.harvest,
+   e.all&&"ALL FOES",e.hits&&"×"+e.hits+" hits",e.pierce&&"Pierce",e.execute&&"Finish ≤"+e.execute+"%",e.harvest&&"Harvest ×"+e.harvest,
    e.growth&&"Grow +"+e.growth,e.guardStrike&&"Guard ×"+e.guardStrike,e.perHand&&"+"+e.perHand+"/hand",e.perDiscard&&"+"+e.perDiscard+"/discard",
    e.perFoe&&"+"+e.perFoe+"/foe",e.perMissing&&"+"+e.perMissing+"/10 wounds",e.gold&&"+"+e.gold+" ◈",e.loseGold&&"−"+e.loseGold+" ◈",
    e.redraw&&"Redraw "+e.redraw,e.bankEnergy&&((e.bankEnergy>0?"+":"")+e.bankEnergy+"ϟ next"),e.bankGuard&&"+"+e.bankGuard+" guard next",
@@ -328,7 +334,7 @@ function finishDrag(e,cancel=false){
 }
 const pause=ms=>new Promise(r=>setTimeout(r,ms));
 function elementFor(uid){return [...document.querySelectorAll("[data-unit]")].find(x=>x.dataset.unit===uid);}
-const FX_COLORS={damage:"#ff8e83",block:"#7cd5ff",heal:"#8ae8a6",poison:"#b9eb88",burn:"#ffc17b",weak:"#d7bbff",might:"#ffe3a2",mark:"#f9c38b",chill:"#a2e8ff",vulnerable:"#ffa59c",regen:"#a6f2bb",thorns:"#dfc384",aegis:"#bce9ff",drain:"#c9b5ff",shatter:"#ffaf8a",veil:"#d9adff"};
+const FX_COLORS={damage:"#ff8e83",block:"#7cd5ff",heal:"#8ae8a6",poison:"#b9eb88",burn:"#ffc17b",weak:"#d7bbff",might:"#ffe3a2",mark:"#f9c38b",chill:"#a2e8ff",vulnerable:"#ffa59c",regen:"#a6f2bb",thorns:"#dfc384",aegis:"#bce9ff",drain:"#c9b5ff",shatter:"#ffaf8a",corrupt:"#ce9bff",disarm:"#f4c989",crush:"#f8ad83"};
 function spriteCenter(unit){const r=(unit?.querySelector(".combat-sprite")||unit)?.getBoundingClientRect();return r&&{x:r.x+r.width*.5,y:r.y+r.height*.46};}
 function settleVitals(unit,v){
  if(!unit||!v)return;const read=unit.querySelector(".hp-readout");if(!read)return;
@@ -356,10 +362,10 @@ function riftArrival(){
 function animateFx(f){
  const source=elementFor(f.source),target=elementFor(f.target),strike=["strike","enemyAttack","spell","damage","thorns"].includes(f.kind),tick=["poison","burn"].includes(f.kind);
  const absorbed=f.negated||f.absorbed||(strike&&!f.amount&&f.blocked>0),damage=(strike||tick)&&!absorbed;
- const kindIcon=absorbed?(f.negated?"aegis":"block"):({strike:"damage",enemyAttack:"damage",spell:"damage",damage:"damage",poison:"poison",burn:"burn",guard:"block",heal:"heal",buff:"might",venom:"poison",scorch:"burn",frailty:"weak",fallen:"damage",mark:"mark",chill:"chill",vulnerable:"vulnerable",regen:"regen",thorns:"thorns",aegis:"aegis",drain:"drain",shatter:"shatter",veil:"veil"}[f.kind]||"might");
+ const kindIcon=absorbed?(f.negated?"aegis":"block"):({strike:"damage",enemyAttack:"damage",spell:"damage",damage:"damage",poison:"poison",burn:"burn",guard:"block",heal:"heal",buff:"might",venom:"poison",scorch:"burn",frailty:"weak",fallen:"damage",mark:"mark",chill:"chill",vulnerable:"vulnerable",regen:"regen",thorns:"thorns",aegis:"aegis",drain:"drain",shatter:"shatter",corrupt:"corrupt",disarm:"disarm",crush:"crush"}[f.kind]||"might");
  const color=FX_COLORS[kindIcon]||"#f3d9ae",reduced=matchMedia("(prefers-reduced-motion: reduce)").matches,body=source?.querySelector(".combat-sprite");
  const cue=document.querySelector(".action-cue");if(cue){cue.replaceChildren(effectBadge(kindIcon,absorbed?(f.blocked||f.amount):f.amount,"action-badge"),el("span","action-source",D.displayName(run,f.source)+" → "+D.displayName(run,f.target)));cue.classList.add("shown");}
- S.play(absorbed?"guard":f.kind==="charge"?"charge":f.kind==="summon"?"summon":f.kind);
+ S.play(absorbed?"guard":({corrupt:"mark",disarm:"chill",crush:"shatter"}[f.kind]||f.kind));
  if(!reduced&&body&&(source!==target||["charge","summon","buff","heal","guard"].includes(f.kind))){
   const a=spriteCenter(source),z=spriteCenter(target),dx=a&&z?Math.max(-62,Math.min(62,(z.x-a.x)*.18)):0,dy=a&&z?Math.max(-22,Math.min(22,(z.y-a.y)*.14)):0;
   body.getAnimations().filter(x=>x.id==="action-sprite").forEach(x=>x.cancel());
@@ -373,8 +379,8 @@ function animateFx(f){
   if(!reduced&&x&&(strike||tick||absorbed)&&source!==target){const drift=source?.classList.contains("enemy")?-1:1;const recoil=x.animate([{transform:"translateX(0)",filter:"brightness(1)"},{transform:"translateX("+(drift*7)+"px)",filter:"brightness(1.32)",offset:.33},{transform:"translateX(0)",filter:"brightness(1)"}],{duration:280,easing:"ease-out"});recoil.id="action-recoil";}
   const spark=el("span","impact-ring "+f.kind+(absorbed?" shield-impact":"")+(damage?" damage-impact":""));spark.style.setProperty("--fx-color",color);spark.setAttribute("aria-hidden","true");target.append(spark);
   if(!reduced){for(let i=0;i<6;i++){const bit=el("i","impact-particle");const angle=i*Math.PI/3;bit.style.cssText="--dx:"+Math.cos(angle)*42+"px;--dy:"+Math.sin(angle)*35+"px;--fx-color:"+color+";--particle-delay:"+(i*9)+"ms";spark.append(bit);}}
-  const label=f.kind==="fallen"?"FALLEN":f.negated?"AEGIS":absorbed?"BLOCK":damage?"DMG":f.kind==="heal"?"HEAL":f.kind==="guard"?"GUARD":f.kind==="charge"?"WIND-UP":f.kind==="summon"?"SUMMON":f.kind==="drain"?"AETHER":f.kind==="shatter"?"GUARD BROKEN":f.kind==="veil"?"DRAW LOST":effectInfo[kindIcon]?.[1]?.toUpperCase()||"BUFF";
-  const amount=f.kind==="fallen"||f.negated||f.kind==="charge"?"":absorbed?String(f.blocked||f.amount):damage?"−"+f.amount:["drain","shatter","veil"].includes(f.kind)?"−"+f.amount:"+"+f.amount;
+  const label=f.kind==="fallen"?"FALLEN":f.negated?"AEGIS":absorbed?"BLOCK":damage?"DMG":f.kind==="heal"?"HEAL":f.kind==="guard"?"GUARD":f.kind==="charge"?"WIND-UP":f.kind==="summon"?"SUMMON":f.kind==="drain"?"AETHER":f.kind==="shatter"?"GUARD BROKEN":f.kind==="corrupt"?"ASHEN DEBT":f.kind==="disarm"?"MIGHT LOST":f.kind==="crush"?"AEGIS BROKEN":effectInfo[kindIcon]?.[1]?.toUpperCase()||"BUFF";
+  const amount=f.kind==="fallen"||f.negated||f.kind==="charge"?"":absorbed?String(f.blocked||f.amount):damage?"−"+f.amount:["drain","shatter","disarm","crush"].includes(f.kind)?"−"+f.amount:"+"+f.amount;
   const floating=el("span","floating-effect "+kindIcon+" combat-number"+(damage&&f.amount>=20?" heavy":""));floating.style.setProperty("--fx-color",color);floating.style.setProperty("--float-offset",(target.querySelectorAll(".combat-number").length%3-1)*21+"px");
   const content=el("span","number-content");content.append(el("small","number-label",label),el("strong","number-amount",amount));floating.append(el("span","floating-icon",effectInfo[kindIcon]?.[0]||"✧"),content);if(damage&&f.blocked)floating.append(el("small","mitigated-number","⛨ "+f.blocked));target.append(floating);
   setTimeout(()=>{spark.remove();floating.remove();},760);
@@ -410,18 +416,18 @@ function healthReadout(hp,max,guard,kind=""){
  n.append(gauge,line);return n;
 }
 function intentionBadge(kind,amount,target,extra=""){
- const meta={guard:["⛨","Guard"],heal:["♥","Heal"],expose:["◈","Expose"],chill:["❄","Chill"],aegis:["⬡","Aegis"],thorn:["✹","Thorns"],summon:["☄","Summon"],rally:["✦","Rally"],sweep:["⚔","Sweep"],drain:["ϟ","Aether tax"],charge:["◴","Wind-up"],flurry:["⚔","Flurry"],rend:["✷","Rend"],siphon:["♥","Siphon"],shatter:["⛨","Shatter"],ward:["⬡","Ward"],veil:["▥","Veil"],fury:["✦","Fury"]}[kind]||["⚔","Attack"];
+ const meta={guard:["⛨","Guard"],heal:["♥","Heal"],expose:["◈","Expose"],chill:["❄","Chill"],aegis:["⬡","Aegis"],thorn:["✹","Thorns"],summon:["☄","Summon"],rally:["✦","Rally"],sweep:["⚔","Sweep"],drain:["ϟ","Aether tax"],charge:["◴","Wind-up"],flurry:["⚔","Flurry"],rend:["✷","Rend"],siphon:["♥","Siphon"],shatter:["⛨","Shatter"],ward:["⬡","Ward"],brand:["◎","Brand"],disarm:["⚒","Disarm"],corrupt:["▥","Curse"],crush:["⬡","Crush"],howl:["✦","Howl"],fury:["✦","Fury"]}[kind]||["⚔","Attack"];
  const n=el("div","intent "+kind),symbol=el("span","intent-symbol",meta[0]),copy=el("span","intent-copy"),line=el("span","intent-line");line.append(el("strong","intent-value",String(amount)),el("span","intent-label",meta[1]));copy.append(line,el("span","intent-target",target));if(extra)copy.append(el("span","intent-extra",extra));n.append(symbol,copy);
  n.title=meta[1]+" "+amount+" · "+target+(extra?" · "+extra:"");n.dataset.tip=n.title;n.setAttribute("aria-label",n.title);return n;
 }
 function enemyIntent(e){
  const [kind,power]=D.intent(e),targetId=D.intentTarget(run,e),targetName=D.displayName(run,targetId),defender=targetId==="hero"?run.battle:run.allies.find(a=>a.uid===targetId);
- const damaging=["attack","flurry","rend","siphon","shatter"].includes(kind),first=D.attackPower(e,defender,power),hits=kind==="flurry"?2:kind==="rend"?3:1;
- const later=D.attackPower({...e,chill:0},{...defender,mark:0},power),amount=hits>1?(first===later?first+"×"+hits:first+"+"+later+"×"+(hits-1)):damaging?first:kind==="sweep"?D.attackPower(e,run.battle,power):kind==="summon"?Math.min(power,Math.max(0,6-run.battle.enemies.filter(x=>x.hp>0).length)):kind==="veil"?Math.min(2,power):power;
+ const damaging=["attack","flurry","rend","siphon","shatter","crush"].includes(kind),first=D.attackPower(e,defender,power),hits=kind==="flurry"?2:kind==="rend"?3:1;
+ const later=D.attackPower({...e,chill:0},{...defender,mark:0},power),amount=hits>1?(first===later?first+"×"+hits:first+"+"+later+"×"+(hits-1)):damaging?first:kind==="sweep"?D.attackPower(e,run.battle,power):kind==="summon"?Math.min(power,Math.max(0,6-run.battle.enemies.filter(x=>x.hp>0).length)):kind==="corrupt"?Math.min(power,Math.max(0,4-[...run.battle.hand,...run.battle.draw,...run.battle.discard].filter(c=>c.id==="ashendebt"&&c.temporary).length)):power;
  const self=["guard","heal","aegis","thorn","charge","fury"].includes(kind);
- const special={flurry:"2 hits",rend:"3 hits",shatter:"Breaks all Guard first",siphon:"Heals HP damage dealt",ward:"All living foes gain Guard",veil:"Fewer cards next turn",fury:"Increases own attack power"}[kind];
- const extra=[special,D.enraged(e)?"ENRAGED":damaging&&defender?.aegis>0?"Aegis negates one hit":damaging&&(e.weak||e.chill)?"Reduced":""].filter(Boolean).join(" · ");
- return intentionBadge(kind,amount,kind==="sweep"?"ALL PARTY":kind==="summon"?"Reinforcements":kind==="rally"?"Other foes":kind==="ward"?"All foes":["drain","veil"].includes(kind)?"Next turn":kind==="charge"?"Sweep soon":self?"Self":"→ "+targetName,extra);
+ const special={flurry:"2 hits",rend:"3 hits",shatter:"Breaks all Guard first",siphon:"Heals HP damage dealt",ward:"All living foes gain Guard",brand:"Mark + 1 Exposed",disarm:"Removes Might + adds Chill",corrupt:"Adds temporary Ashen Debt",crush:"Breaks all Aegis first",howl:"All foes gain Might; hero Exposed",fury:"Increases own attack power"}[kind];
+ const extra=[special,D.enraged(e)?"ENRAGED":damaging&&kind!=="crush"&&defender?.aegis>0?"Aegis negates one hit":damaging&&(e.weak||e.chill)?"Reduced":""].filter(Boolean).join(" · ");
+ return intentionBadge(kind,amount,kind==="sweep"?"ALL PARTY":kind==="summon"?"Reinforcements":kind==="rally"?"Other foes":["ward","howl"].includes(kind)?"All foes":kind==="corrupt"?"Battle deck":kind==="drain"?"Next turn":kind==="charge"?"Sweep soon":self?"Self":"→ "+targetName,extra);
 }
 function companionIntent(a){
  const plan=D.allyIntent(run,a);if(!plan)return el("div","intent defeated","Fallen");

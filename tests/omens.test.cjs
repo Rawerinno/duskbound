@@ -28,3 +28,10 @@ test("elite relic is immediately secured, and survives skipping the card and mig
   assert.ok(D.migrateSave(s));assert.ok(D.reward(s));assert.equal(s.relics.length,n);assert.ok(s.relics.includes(id));
  }
 });
+
+test("Every event has a persistent exact receipt; a temper-only choice names modified cards",()=>{
+ const s=atEvent("garden",0);assert.equal(s.eventResult.items.length,0);assert.equal(s.eventResult.modified.length,2);
+ for(const d of s.eventResult.details.filter(d=>d.label==="Card modified")){assert.match(d.after,/ \+$/);assert.match(d.description,/→/);}
+ const restored=D.migrateSave(JSON.parse(JSON.stringify(s)));assert.deepEqual(restored.eventResult,s.eventResult);
+ const shop=D.createRun("vela",20);shop.phase="shop";shop.gold=200;shop.shop=["cleave"];assert.ok(D.buy(shop,"cleave"));assert.deepEqual(shop.eventResult.details.find(d=>d.label==="Embers"),{label:"Embers",before:"200",after:"155"});assert.equal(shop.eventResult.items[0].card.id,"cleave");
+});

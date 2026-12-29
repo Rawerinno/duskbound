@@ -1,7 +1,7 @@
 /* Duskbound: Citadel of Embers — original deterministic deckbuilder engine. */
 (function(root,factory){if(typeof module==="object"&&module.exports)module.exports=factory();else root.Duskbound=factory();})(typeof globalThis!=="undefined"?globalThis:this,function(){
 "use strict";
-const VERSION="0.12.0", MAX_ENERGY=3, FLOORS=16, LANES=5;
+const VERSION="0.13.0", MAX_ENERGY=3, FLOORS=16, LANES=5;
 const DEMON_CHANCE=.03;
 const POTION_SLOTS=3,POTION_CHANCES=Object.freeze({battle:.35,elite:.65,boss:1,demon:1});
 const POTIONS=Object.freeze({
@@ -245,6 +245,97 @@ for(const [id,name,cost,effects,rarity,artRef] of WILD_CARDS){
  const type=effects.damage||effects.harvest||effects.execute?"Strike":effects.block||effects.bankGuard?"Guard":"Skill";
  CARDS[id]={...C(name,cost,type,describe(effects),effects,CARDS[artRef]?.art||12,{c:"common",u:"uncommon",r:"rare"}[rarity]),artRef,wild:true};
 }
+// New champion discoveries: playstyle-specific engines and risky payoffs.
+const NIGHTFALL_CARDS={
+ vela:[
+ ["shieldchoir","Shield Choir",1,{block:6,bankGuard:6},"c","ward"],
+ ["sunneedle","Sun Needle",1,{damage:5,guardStrike:1},"c","riposte"],
+ ["brassmercy","Brass Mercy",1,{block:5,heal:2},"c","sanctuary"],
+ ["dawnshield","Dawnshield",0,{block:4,retain:1},"c","crownward"],
+ ["wallofthorns","Wall of Thorns",1,{block:10,thorns:3},"u","thornwall"],
+ ["vowofiron","Vow of Iron",1,{block:7,might:2,bankGuard:5},"u","plate"],
+ ["bulwarkfall","Bulwark Fall",2,{damage:7,guardStrike:2,all:true},"u","fracture"],
+ ["lastwall","The Last Wall",1,{block:8,perDiscard:2},"u","crownward"],
+ ["paladinwake","Paladin's Wake",2,{heal:7,block:14,regen:2},"u","lumen"],
+ ["citadelcoronation","Citadel Coronation",2,{aegis:2,bankGuard:24},"r","crownward"],
+ ["sunfallverdict","Sunfall Verdict",3,{damage:22,guardStrike:3,all:true},"r","dawn"],
+ ["towereternal","The Eternal Tower",1,{block:16,bankGuard:18,exhaust:1},"r","plate"]
+ ],
+ orren:[
+ ["prismneedle","Prism Needle",1,{damage:5,hits:2,mark:2},"c","prism"],
+ ["secondglass","Second Glass",0,{draw:1,bankEnergy:1,self:2},"c","refraction"],
+ ["winterreflection","Winter Reflection",1,{block:6,chill:4},"c","mirror"],
+ ["sharddebt","Shard Debt",0,{damage:6,perHand:1,self:3},"c","fracture"],
+ ["tomorrowshard","Tomorrow's Shard",1,{draw:2,bankEnergy:2},"u","hourglass"],
+ ["timefracture","Time Fracture",1,{damage:5,growth:4,hits:2},"u","prism"],
+ ["prismcollapse","Prism Collapse",2,{damage:5,perDiscard:2,all:true},"u","stormsplit"],
+ ["whitehorizon","White Horizon",1,{chill:8,mark:6},"u","frostlance"],
+ ["glassoracle","Oracle's Paradox",0,{redraw:5,self:5},"u","refraction"],
+ ["eventhorizon","Event Horizon",2,{damage:11,spendEnergy:8,all:true},"r","fracture"],
+ ["shatteredfuture","Shattered Future",0,{energy:3,bankEnergy:-2,draw:3,exhaust:1},"r","hourglass"],
+ ["glassinfinity","Glass Infinity",2,{damage:6,hits:4,perHand:2},"r","prism"]
+ ],
+ nymm:[
+ ["bitterseed","Bitter Seed",1,{poison:5,mark:1},"c","briar"],
+ ["nettlelash","Nettle Lash",1,{damage:5,hits:2,poison:2},"c","thornbloom"],
+ ["mossbed","Moss Bed",1,{block:6,regen:2},"c","root"],
+ ["rootsnare","Root Snare",0,{chill:3,weak:1},"c","frostgrip"],
+ ["venombloom","Venom Bloom",1,{damage:4,poison:5,harvest:1},"u","thornbloom"],
+ ["carrionorchard","Carrion Orchard",2,{poison:7,harvest:1,all:true},"u","bloom"],
+ ["hollowivy","Hollow Ivy",1,{block:9,thorns:3,retain:1},"u","root"],
+ ["wintervine","Winter Vine",1,{chill:9,poison:3},"u","frostgrip"],
+ ["seedofruin","Seed of Ruin",0,{poison:4,self:3,draw:1},"u","catalyst"],
+ ["rottengod","Rotten God",2,{poison:12,harvest:2,all:true},"r","thornbloom"],
+ ["worldroot","Worldroot",2,{block:18,regen:5,thorns:5},"r","root"],
+ ["gardenofthedead","Garden of the Dead",3,{damage:10,harvest:4,all:true},"r","bloom"]
+ ],
+ irix:[
+ ["candlebite","Candle Bite",1,{damage:8,drain:2},"c","omen"],
+ ["martyrswick","Martyr's Wick",0,{self:3,might:2},"c","sacrifice"],
+ ["mothembrace","Moth Embrace",1,{heal:3,block:5},"c","shroud"],
+ ["bloodpilgrim","Blood Pilgrim",1,{damage:4,perMissing:2},"c","bloodbrand"],
+ ["bonecommunion","Bone Communion",1,{self:5,draw:3,energy:1},"u","requiem"],
+ ["woundprayer","Wound Prayer",1,{heal:6,regen:2,self:2},"u","lumen"],
+ ["saintsprice","Saint's Price",0,{self:8,aegis:2,exhaust:1},"u","shroud"],
+ ["paleharvest","Pale Harvest",2,{damage:12,drain:5,all:true},"u","soulreap"],
+ ["mothfuneral","Moth Funeral",1,{damage:6,execute:20,drain:3},"u","omen"],
+ ["heartofthevoid","Heart of the Void",1,{damage:5,perMissing:5,hits:2},"r","bloodbrand"],
+ ["blackresurrection","Black Resurrection",2,{heal:18,aegis:2,exhaust:1},"r","phoenix"],
+ ["saintofruin","Saint of Ruin",0,{self:15,might:8,energy:2,exhaust:1},"r","sacrifice"]
+ ],
+ brann:[
+ ["slagfist","Slag Fist",1,{damage:6,hits:2,burn:2},"c","hammer"],
+ ["moltenrivet","Molten Rivet",0,{damage:4,burn:2},"c","molten"],
+ ["hotshield","Hot Shield",1,{block:7,thorns:2},"c","plate"],
+ ["furnacefeed","Furnace Feed",1,{might:2,bankEnergy:1},"c","temper"],
+ ["warforged","Warforged",1,{block:8,might:3,self:2},"u","temper"],
+ ["rivetrain","Rivet Rain",2,{damage:4,hits:3,all:true},"u","stormsplit"],
+ ["boilerpressure","Boiler Pressure",1,{damage:5,growth:5,burn:3},"u","molten"],
+ ["ironcrusher","Iron Crusher",2,{damage:24,pierce:1},"u","hammer"],
+ ["heatsink","Heat Sink",1,{block:11,bankGuard:9},"u","plate"],
+ ["tenfoldhammer","Tenfold Hammer",3,{damage:5,hits:7},"r","hammer"],
+ ["livingfurnace","Living Furnace",2,{damage:18,burn:10,all:true},"r","molten"],
+ ["kilnheart","Kiln Heart",1,{might:7,self:8,block:14},"r","temper"]
+ ],
+ selka:[
+ ["wickedpipette","Wicked Pipette",0,{damage:3,poison:2},"c","spark"],
+ ["flashmix","Flash Mix",0,{draw:1,damage:4},"c","catalyst"],
+ ["frostflask","Frost Flask",1,{chill:5,burn:3},"c","frostlance"],
+ ["pocketsolvent","Pocket Solvent",1,{damage:5,pierce:1,draw:1},"c","vial"],
+ ["freakreaction","Freak Reaction",0,{energy:2,self:5,exhaust:1},"u","quicksilver"],
+ ["unstablemixture","Unstable Mixture",1,{damage:4,perHand:3},"u","catalyst"],
+ ["acidcasino","Acid Casino",0,{redraw:4,loseGold:5},"u","refraction"],
+ ["redreagent","Red Reagent",1,{poison:5,mark:5,burn:3},"u","hallow"],
+ ["aftershockbrew","Aftershock Brew",1,{block:6,bankEnergy:1,draw:2},"u","vial"],
+ ["chemicalsun","Chemical Sun",2,{damage:7,hits:3,poison:4,burn:4,all:true},"r","catalyst"],
+ ["illegalformula","Illegal Formula",0,{energy:4,self:11,draw:3,exhaust:1},"r","quicksilver"],
+ ["bottledapocalypse","Bottled Apocalypse",2,{damage:8,perDiscard:3,all:true},"r","stormsplit"]
+ ]
+};
+for(const [hero,rows] of Object.entries(NIGHTFALL_CARDS))for(const [id,name,cost,effects,rarity,artRef] of rows){
+ const type=effects.damage||effects.harvest||effects.execute?"Strike":effects.block||effects.bankGuard?"Guard":"Skill";
+ CARDS[id]={...C(name,cost,type,describe(effects),effects,CARDS[artRef]?.art||12,{c:"common",u:"uncommon",r:"rare"}[rarity]),hero,artRef,wild:true};
+}
 // Event-only burdens clutter the deck until purged. Tempering makes them less costly.
 for(const [id,name,cost,effects,artRef] of [
  ["ashendebt","Ashen Debt",1,{exhaust:1},"sacrifice"],
@@ -341,20 +432,20 @@ const BESTIARY=[
   monster("mothhound","Gloam Hound",52,30,[["flurry",5],["chill",3],["siphon",9],["attack",13]],"A winged hound that feeds on unguarded wounds."),
   monster("carrionlion","The Carrion Crown",53,90,[["fury",2],["flurry",9],["shatter",12],["guard",18],["rend",7]],"Its chain flail batters Guard and strikes repeatedly.")
  ],[
-  monster("boghag","The Fen Widow",54,44,[["veil",1],["expose",1],["siphon",12],["ward",9],["attack",15]],"Steals your next draw and shields her kin."),
+  monster("boghag","The Fen Widow",54,44,[["brand",4],["expose",1],["siphon",12],["ward",9],["attack",15]],"Marks prey and shields her kin."),
   monster("mirrorleech","Mirror Lamprey",55,45,[["siphon",12],["flurry",6],["heal",8],["attack",16]],"Drinks the life it tears from its victims."),
   monster("marshblade","The Mire Executioner",56,102,[["shatter",12],["guard",16],["flurry",10],["fury",2],["sweep",18]],"The swamp's executioner destroys Guard before its killing sequence.")
  ],[
-  {...monster("furnacepriest","Censer Priest",57,47,[["summon",1],["ward",10],["veil",1],["siphon",14],["attack",18]],"Summons clockwork vermin and shields the congregation."),summon:"clockmite"},
+  {...monster("furnacepriest","Censer Priest",57,47,[["summon",1],["ward",10],["brand",4],["siphon",14],["attack",18]],"Summons clockwork vermin and shields the congregation."),summon:"clockmite"},
   monster("chainbeast","Iron Chainbeast",58,56,[["flurry",7],["shatter",10],["guard",13],["rend",6]],"A many-legged engine of chained blades."),
   {...monster("siegeclock","The Siege Clock",59,118,[["summon",2],["ward",12],["rend",8],["charge",1],["sweep",24],["fury",2]],"Deploys clockwork mites before its siege hammers descend."),summon:"clockmite"}
  ],[
   monster("glassdragon","Astral Bone Drake",60,58,[["sweep",11],["chill",5],["flurry",8],["aegis",1],["attack",21]],"A glass-boned dragon that freezes its prey."),
-  monster("bellsiren","Gravebell Siren",61,53,[["veil",2],["siphon",14],["ward",10],["expose",2],["attack",17]],"Her funeral song hides cards from your next hand."),
+  monster("bellsiren","Gravebell Siren",61,53,[["corrupt",2],["siphon",14],["ward",10],["expose",2],["attack",17]],"Her funeral song fills your hand with curses."),
   monster("orbitalwarden","The Orbital Warden",62,126,[["aegis",1],["rend",9],["shatter",16],["ward",15],["fury",3],["sweep",22]],"Orbiting blades hammer through defenses.")
  ],[
   monster("voidbutcher","Void Butcher",63,68,[["shatter",15],["siphon",17],["flurry",10],["fury",2],["attack",24]],"Rips away Guard and feasts on the resulting wounds."),
-  {...monster("eclipseharvester","Eclipse Harvester",64,60,[["summon",1],["veil",2],["siphon",19],["ward",13],["attack",23]],"Harvests memories, summoning larvae from the dark."),summon:"voidlarva"},
+  {...monster("eclipseharvester","Eclipse Harvester",64,60,[["summon",1],["corrupt",2],["siphon",19],["ward",13],["attack",23]],"Harvests memories, summoning larvae from the dark."),summon:"voidlarva"},
   {...monster("abyssalemperor","The Abyssal Emperor",65,148,[["summon",2],["fury",3],["rend",11],["drain",1],["shatter",18],["sweep",27]],"A six-armed sovereign who calls void larvae and grows more furious."),summon:"voidlarva"}
  ]
 ];
@@ -366,20 +457,48 @@ Object.assign(SUMMONS,{
 for(const [i,newFoes] of BESTIARY.entries()){
  ACTS[i].normal.push(...newFoes.slice(0,2));ACTS[i].elites.push(newFoes[2]);
 }
+// Nightfall encounters; distinct opening moves make their tactics immediately visible.
+const NIGHTFALL_FOES=[
+ [
+  {...monster("waxgargoyle","The Candle Gargoyle",69,36,[["brand",4],["flurry",5],["aegis",1],["attack",14],["disarm",2]],"A melting grotesque that brands its prey with burning wax."),rank:"normal"},
+  monster("grinningchest","The Grinning Chest",70,42,[["corrupt",1],["crush",10],["heal",7],["siphon",12],["guard",8]],"The treasure bites back."),
+  {...monster("cathedralspider","Mother of the Cathedral",71,93,[["summon",2],["brand",6],["rend",7],["howl",3],["crush",18]],"A stained-glass spider that calls her restless wax children."),summon:"waxskull",rank:"elite"}
+ ],
+ [
+  monster("drownedpuppet","Drowned Marionette",72,44,[["disarm",3],["rend",5],["brand",4],["siphon",12],["ward",7]],"The swamp pulls its strings."),
+  monster("mossjaw","Grandfather Mossjaw",73,58,[["crush",14],["heal",8],["attack",17],["brand",5],["sweep",11]],"An ancient crocodile with a mouth full of mushrooms."),
+  {...monster("swampchoir","The Swamp Choir",74,106,[["corrupt",2],["howl",3],["sweep",14],["rend",8],["ward",12],["crush",21]],"Three throats sing a hymn that poisons your deck."),rank:"elite"}
+ ],
+ [
+  monster("guillotine","The Walking Guillotine",75,61,[["crush",15],["brand",6],["attack",21],["disarm",3],["rend",8]],"Its executioner's blade refuses to stay still."),
+  {...monster("boilerfiend","The Boiler Fiend",77,128,[["disarm",4],["crush",24],["sweep",20],["fury",4],["corrupt",2],["rend",11]],"A walking furnace whose belly screams with stolen souls."),rank:"elite"}
+ ],
+ [
+  {...monster("brassbrood","Astral Brass Broodmother",76,56,[["summon",2],["howl",2],["flurry",7],["ward",10],["crush",16]],"A star-forged war machine that hatches clockwork mites."),summon:"clockmite"},
+  {...monster("crystalbishop","Bishop of Shattered Stars",79,137,[["brand",9],["corrupt",2],["aegis",2],["crush",25],["howl",4],["rend",12]],"A halo of broken stars conceals a terrible face."),rank:"elite"}
+ ],
+ [
+  monster("moonmedusa","Moon Medusa",78,64,[["corrupt",1],["chill",6],["flurry",9],["brand",7],["siphon",18]],"Gossamer tentacles steal the light."),
+  {...monster("eclipsehydra","The Eclipse Hydra",80,167,[["summon",2],["howl",4],["rend",13],["corrupt",2],["crush",30],["sweep",27]],"Three voracious heads call larvae from the dark."),summon:"voidlarva",rank:"elite"}
+ ]
+];
+for(let i=0;i<ACTS.length;i++)for(const foe of NIGHTFALL_FOES[i]){
+ (foe.rank==="elite"?ACTS[i].elites:ACTS[i].normal).push(foe);
+}
 // Extend older enemies' identities without replacing their opening moves.
 const EXTRA_MOVES={
- thorn:[["thorn",2],["flurry",5]],crab:[["shatter",7],["guard",12]],ferry:[["siphon",9],["veil",1]],wyrm:[["sweep",10],["fury",2]],serpent:[["rend",4],["chill",3]],
- justiciar:[["shatter",13],["flurry",9]],matriarch:[["veil",1],["siphon",13]],colossus:[["fury",3],["shatter",15]],
- reedlurker:[["flurry",6],["ward",7]],mirewraith:[["veil",1],["siphon",10]],leech:[["siphon",12],["rend",4]],spine:[["rend",7],["ward",8]],jaw:[["shatter",14],["fury",2]],
+ thorn:[["thorn",2],["flurry",5]],crab:[["crush",7],["guard",12]],ferry:[["siphon",9],["brand",4]],wyrm:[["sweep",10],["fury",2]],serpent:[["rend",4],["chill",3]],
+ justiciar:[["shatter",13],["flurry",9]],matriarch:[["brand",4],["siphon",13]],colossus:[["fury",3],["shatter",15]],
+ reedlurker:[["flurry",6],["ward",7]],mirewraith:[["disarm",3],["siphon",10]],leech:[["siphon",12],["rend",4]],spine:[["rend",7],["ward",8]],jaw:[["shatter",14],["fury",2]],
  imp:[["flurry",6],["fury",1]],hound:[["rend",5],["shatter",9]],anvil:[["ward",10],["shatter",10]],crucible:[["rend",8],["fury",2]],slag:[["shatter",16],["sweep",22]],
- starmoth:[["veil",1],["flurry",7]],stargazer:[["ward",10],["veil",1]],mantis:[["rend",6],["shatter",12]],chimera:[["siphon",17],["flurry",11]],scorpion:[["rend",8],["shatter",15]],
- voidwolf:[["flurry",9],["siphon",17]],faceless:[["shatter",15],["veil",1]],crawler:[["rend",6],["ward",12]],gryphon:[["sweep",23],["fury",3]],abyssknight:[["shatter",19],["rend",10]],
- ratduchess:[["ward",8],["veil",1]],bellfounder:[["ward",12],["shatter",14]],boneconductor:[["veil",2],["rend",9]],
- monarch:[["shatter",12],["flurry",10]],mirequeen:[["siphon",18],["veil",1]],furnacesovereign:[["ward",14],["rend",9]],lichregent:[["veil",2],["rend",10]],voidking:[["shatter",20],["rend",12]]
+ starmoth:[["brand",4],["flurry",7]],stargazer:[["ward",10],["corrupt",1]],mantis:[["rend",6],["shatter",12]],chimera:[["siphon",17],["flurry",11]],scorpion:[["rend",8],["shatter",15]],
+ voidwolf:[["flurry",9],["siphon",17]],faceless:[["shatter",15],["brand",4]],crawler:[["rend",6],["ward",12]],gryphon:[["sweep",23],["fury",3]],abyssknight:[["shatter",19],["rend",10]],
+ ratduchess:[["ward",8],["howl",2]],bellfounder:[["ward",12],["shatter",14]],boneconductor:[["corrupt",2],["rend",9]],
+ monarch:[["shatter",12],["flurry",10]],mirequeen:[["siphon",18],["brand",4]],furnacesovereign:[["ward",14],["rend",9]],lichregent:[["corrupt",2],["rend",10]],voidking:[["shatter",20],["rend",12]]
 };
 for(const realm of ACTS)for(const e of [...realm.normal,...realm.elites,realm.regent])if(EXTRA_MOVES[e.id])e.patterns.push(...EXTRA_MOVES[e.id]);
 for(const realm of ACTS)realm.regent.frenzy.push(["fury",2]);
-const DAMAGE_MOVES=["attack","sweep","flurry","rend","siphon","shatter"];
+const DAMAGE_MOVES=["attack","sweep","flurry","rend","siphon","shatter","crush"];
 const SCALED_MOVES=[...DAMAGE_MOVES,"guard","ward"];
 const MULTI_HITS={flurry:2,rend:3};
 // Later chambers are progressively more dangerous, not retroactively changed in old saves.
@@ -906,7 +1025,7 @@ function rollPotion(s){
 function claimPotion(s,slot){
  const p=s.reward?.potion;
  if(!["reward","regent"].includes(s.phase)||!p||p.claimed||!POTIONS[p.id]||!Number.isInteger(slot)||slot<0||slot>=POTION_SLOTS)return false;
- s.potions[slot]=p.id;p.claimed=true;p.slot=slot;return true;
+ const before=receiptSnapshot(s);s.potions[slot]=p.id;p.claimed=true;p.slot=slot;s.eventResult=receipt(s,before,"Victory spoils","Potion secured");return true;
 }
 function discardPotion(s,slot){
  if(!["map","battle","reward","regent","camp","shop","cache","event","loom"].includes(s.phase)||!Number.isInteger(slot)||slot<0||slot>=POTION_SLOTS||!POTIONS[s.potions?.[slot]])return false;
@@ -970,17 +1089,17 @@ function check(s){
 }
 function secureEliteRelic(s){
  const r=s.reward;if(!r||!r.relic||r.relicClaimed)return;
- const relic=RELICS.find(x=>x.id===r.relic);if(!relic||!grantRelic(s,relic.id))return;
- r.relicClaimed=true;s.eventResult={name:"Elite defeated",choice:"Relic secured",changes:["Relic: "+relic.name],items:[{kind:"relic",id:relic.id}]};
+ const relic=RELICS.find(x=>x.id===r.relic),before=receiptSnapshot(s);if(!relic||!grantRelic(s,relic.id))return;
+ r.relicClaimed=true;s.eventResult=receipt(s,before,"Elite defeated","Relic secured");
 }
 function chooseRegent(s,id){
  const act=s.act||0,r=REGENT_REWARDS[act]?.find(x=>x.id===id);
  if(s.phase!=="regent"||!r||!s.reward?.blessings?.includes(id)||s.relics.includes(id)||!(s.regentsDefeated||[]).includes(actData(s).regent.id))return false;
- if(!grantRelic(s,id))return false;
- const changes=[],oldCards=new Set(s.deck.map(c=>c.uid));applyEffects(s,{maxHp:r.bonusMax||0,heal:r.bonusMax||0,gold:r.gold||0,rare:r.rare||0,upgrade:r.upgrade||0},changes);
+ const before=receiptSnapshot(s);if(!grantRelic(s,id))return false;
+ const changes=[];applyEffects(s,{maxHp:r.bonusMax||0,heal:r.bonusMax||0,gold:r.gold||0,rare:r.rare||0,upgrade:r.upgrade||0},changes);
  // All Regents grant a clearly advertised respite. No fallen companions return.
  healHero(s,Math.ceil(s.maxHp*.30));for(const a of s.allies.filter(a=>a.hp>0))healUnit(s,a.uid,Math.ceil(a.maxHp*.40));
- (s.actRewards??=[]).push(id);const acquired=s.deck.filter(c=>!oldCards.has(c.uid)).map(c=>({kind:"card",card:{...c}}));s.eventResult=acquired.length?{name:actData(s).regent.name,choice:r.name,changes,items:acquired}:null;s.history.push(r.name+" claimed. The next realm opens.");
+ (s.actRewards??=[]).push(id);s.eventResult=receipt(s,before,actData(s).regent.name,r.name,changes);s.history.push(r.name+" claimed. The next realm opens.");
  s.act=act+1;s.floor=0;s.path=[];s.map=makeMap(s);s.room=null;s.battle=null;s.reward=null;s.event=null;s.phase="map";
  return true;
 }
@@ -994,7 +1113,8 @@ function endTurn(s){
   if(e.burn&&e.hp>0){const before=e.hp;e.hp=Math.max(0,e.hp-e.burn);dealt(s,before-e.hp);fx(s,e.uid,e.uid,"burn",before-e.hp);note(s,e.name+" suffers "+e.burn+" Scorch.");e.burn=Math.max(0,e.burn-2);}
   if(e.hp===0)continue;
   const [kind,power]=intent(e),targetId=intentions.get(e.uid)||"hero",a=partyUnit(s,targetId),target=a?a.uid:"hero",name=a?displayName(s,targetId):hero(s).name,unit=a||b;
-  if(["attack","flurry","rend","siphon","shatter"].includes(kind)){
+  if(["attack","flurry","rend","siphon","shatter","crush"].includes(kind)){
+   if(kind==="crush"&&unit.aegis>0){const removed=unit.aegis;unit.aegis=0;fx(s,e.uid,target,"crush",removed);note(s,e.name+" crushes "+removed+" Aegis.");}
    if(kind==="shatter"&&unit.block>0){const removed=unit.block;unit.block=0;fx(s,e.uid,target,"shatter",removed);note(s,e.name+" shatters "+removed+" Guard on "+name+".");}
    let total=0;
    for(let i=0;i<(MULTI_HITS[kind]||1);i++){
@@ -1014,7 +1134,10 @@ function endTurn(s){
   }
   if(kind==="summon")summonEnemies(s,e,power);
   if(kind==="fury"){e.rally=(e.rally||0)+power;fx(s,e.uid,e.uid,"buff",power);note(s,e.name+" grows furious.");}
-  if(kind==="veil"){b.drawDebt=(b.drawDebt||0)+power;fx(s,e.uid,"hero","veil",power);note(s,e.name+" obscures "+power+" cards next draw.");}
+  if(kind==="brand"){unit.mark=(unit.mark||0)+power;unit.vulnerable=(unit.vulnerable||0)+1;fx(s,e.uid,target,"mark",power);fx(s,e.uid,target,"vulnerable",1);note(s,e.name+" brands "+name+" with Mark and Exposed.");}
+  if(kind==="disarm"){const lost=Math.min(unit.might||0,power);unit.might=(unit.might||0)-lost;unit.chill=(unit.chill||0)+power;fx(s,e.uid,target,"disarm",lost);fx(s,e.uid,target,"chill",power);note(s,e.name+" disarms "+name+" and inflicts Chill.");}
+  if(kind==="corrupt"){const current=[...b.hand,...b.draw,...b.discard].filter(c=>c.id==="ashendebt"&&c.temporary).length;const count=Math.min(power,Math.max(0,4-current));for(let i=0;i<count;i++)b.draw.push({id:"ashendebt",uid:s.nextUid++,up:false,temporary:true});if(count)fx(s,e.uid,"hero","corrupt",count);note(s,e.name+" curses your battle deck with "+count+" Ashen Debt.");}
+  if(kind==="howl"){for(const other of alive(b)){other.rally=(other.rally||0)+power;fx(s,e.uid,other.uid,"buff",power);}b.vulnerable=(b.vulnerable||0)+1;fx(s,e.uid,"hero","vulnerable",1);note(s,e.name+" empowers every living foe and Exposes the hero.");}
   if(kind==="ward"){for(const other of alive(b))other.wardBank=(other.wardBank||0)+power;note(s,e.name+" wards every foe.");}
   if(kind==="rally"){for(const other of alive(b))if(other.uid!==e.uid){other.rally=(other.rally||0)+power;fx(s,e.uid,other.uid,"buff",power);}note(s,e.name+" empowers its legion.");}
   if(kind==="drain"){b.bankEnergy=(b.bankEnergy||0)-power;fx(s,e.uid,"hero","drain",power);note(s,e.name+" steals "+power+" Aether from next turn.");}
@@ -1030,12 +1153,25 @@ function endTurn(s){
  // Exposed on the party lasts until an enemy phase has been survived; Chill persists until an attack.
  for(const unit of [b,...s.allies])if(priorExposure.get(unit)>0&&unit.vulnerable>0)unit.vulnerable--;
  check(s);if(s.phase!=="battle")return true;
- b.turn++;const third=b.turn%3===0;b.energy=Math.max(0,MAX_ENERGY+relicSum(s,"roundEnergy")+(third?relicSum(s,"thirdRoundEnergy"):0)+(b.bankEnergy||0));b.bankEnergy=0;b.block=relicSum(s,"roundGuard")+(third?relicSum(s,"thirdRoundGuard"):0)+(b.bankGuard||0);b.bankGuard=0;if(third)b.might+=relicSum(s,"thirdRoundMight");relicHeal(s,relicSum(s,"roundHeal"));b.roundCards=0;b.roundGuard=0;b.roundDamage=0;for(const a of s.allies)a.block=0;for(const [uid,u] of [["hero",b],...s.allies.map(a=>[a.uid,a])])if(u.regen>0){const healed=healUnit(s,uid,u.regen);u.regen--;if(healed)fx(s,uid,uid,"heal",healed);}draw(s,Math.max(0,Math.max(1,Math.max(3,5-Math.min(2,b.drawDebt||0)))-b.hand.length)+relicSum(s,"roundDraw")+(third?relicSum(s,"thirdRoundDraw"):0));b.drawDebt=0;if(!alive(b).some(e=>e.uid===b.target))b.target=alive(b)[0]?.uid||null;note(s,"Round "+b.turn+" · your move.");return true;
+ b.turn++;const third=b.turn%3===0;b.energy=Math.max(0,MAX_ENERGY+relicSum(s,"roundEnergy")+(third?relicSum(s,"thirdRoundEnergy"):0)+(b.bankEnergy||0));b.bankEnergy=0;b.block=relicSum(s,"roundGuard")+(third?relicSum(s,"thirdRoundGuard"):0)+(b.bankGuard||0);b.bankGuard=0;if(third)b.might+=relicSum(s,"thirdRoundMight");relicHeal(s,relicSum(s,"roundHeal"));b.roundCards=0;b.roundGuard=0;b.roundDamage=0;for(const a of s.allies)a.block=0;for(const [uid,u] of [["hero",b],...s.allies.map(a=>[a.uid,a])])if(u.regen>0){const healed=healUnit(s,uid,u.regen);u.regen--;if(healed)fx(s,uid,uid,"heal",healed);}draw(s,Math.max(0,5-b.hand.length)+relicSum(s,"roundDraw")+(third?relicSum(s,"thirdRoundDraw"):0));if(!alive(b).some(e=>e.uid===b.target))b.target=alive(b)[0]?.uid||null;note(s,"Round "+b.turn+" · your move.");return true;
+}
+// Persist transaction receipts, including changes to existing cards and actual (capped) HP.
+function receiptSnapshot(s){return {deck:s.deck.map(c=>({...c})),relics:[...s.relics],hp:s.hp,maxHp:s.maxHp,gold:s.gold,potions:[...s.potions],allies:s.allies.map(a=>({...a}))};}
+function receipt(s,before,name,choice,changes=[]){
+ const details=[],items=[],old=new Map(before.deck.map(c=>[c.uid,c])),after=new Map(s.deck.map(c=>[c.uid,c])),modified=[];
+ const line=(label,a,b)=>{if(a!==b)details.push({label,before:String(a),after:String(b)});};
+ line("Vitality",before.hp+"/"+before.maxHp+" HP",s.hp+"/"+s.maxHp+" HP");line("Embers",before.gold,s.gold);
+ for(const a of s.allies){const b=before.allies.find(x=>x.id===a.id);if(b)line(displayName(s,a.uid),b.hp+"/"+b.maxHp+" HP",a.hp+"/"+a.maxHp+" HP");}
+ for(const c of s.deck){const a=old.get(c.uid);if(!a){items.push({kind:"card",card:{...c}});details.push({label:"Card acquired",before:"—",after:cardData(c).name});}else if(a.id!==c.id||!!a.up!==!!c.up){const from=cardData(a),to=cardData(c);details.push({label:"Card modified",before:from.name,after:to.name,description:from.text+" → "+to.text});modified.push({card:{...c},change:"Card modified"});}}
+ for(const c of before.deck)if(!after.has(c.uid)){details.push({label:"Card removed",before:cardData(c).name,after:"Removed"});modified.push({card:{...c},change:"Card removed"});}
+ for(const id of s.relics.filter(id=>!before.relics.includes(id))){items.push({kind:"relic",id});details.push({label:"Relic acquired",before:"—",after:RELICS.find(r=>r.id===id).name});}
+ for(let i=0;i<s.potions.length;i++)if(before.potions[i]!==s.potions[i])line("Potion "+(i+1),POTIONS[before.potions[i]]?.name||"Empty",POTIONS[s.potions[i]]?.name||"Empty");
+ return {name,choice,changes:changes.length?changes:details.map(d=>d.label+": "+d.after),details,modified,items};
 }
 function addCard(s,id){if(!CARDS[id])return false;s.deck.push({id,uid:s.nextUid++,up:false});advance(s,"cards");return true;}
 function grantRelic(s,id){const r=RELICS.find(r=>r.id===id);if(!r||s.relics.includes(id))return false;s.relics.push(id);advance(s,"relics");if(r.kind==="maxHP"){s.maxHp+=r.amount;healHero(s,r.amount);}if(r.kind==="gainGold")s.gold+=r.amount;return true;}
 function leave(s){const was=s.room?.type;s.floor++;s.room=null;s.battle=null;s.reward=null;s.event=null;s.phase=s.hp<=0?"defeat":was==="boss"?"victory":"map";return true;}
-function reward(s,id=null){if(s.phase!=="reward")return false;if(id&&!s.reward.cards.includes(id))return false;if(id){addCard(s,id);if(s.reward.upgraded)s.deck.at(-1).up=true;}if(s.reward.relic&&!s.reward.relicClaimed)grantRelic(s,s.reward.relic);if(s.room?.type==="boss"){recordRegent(s);return true;}return leave(s);}
+function reward(s,id=null){if(s.phase!=="reward")return false;if(id&&!s.reward.cards.includes(id))return false;const before=receiptSnapshot(s);if(id){addCard(s,id);if(s.reward.upgraded)s.deck.at(-1).up=true;}if(s.reward.relic&&!s.reward.relicClaimed)grantRelic(s,s.reward.relic);const result=receipt(s,before,"Victory spoils",id?"Card chosen":"Rewards secured");if(result.items.length||result.details.length)s.eventResult=result;if(s.room?.type==="boss"){recordRegent(s);return true;}return leave(s);}
 function rest(s){if(s.phase!=="camp")return false;healHero(s,Math.ceil(s.maxHp*.25));for(const a of s.allies.filter(a=>a.hp>0)){const old=a.hp;a.hp=Math.min(a.maxHp,a.hp+Math.ceil(a.maxHp*.5));advance(s,"healed",a.hp-old);}return leave(s);}
 function revivableAllies(s){
  if(s.phase!=="camp"||s.hp<=0)return [];
@@ -1054,13 +1190,13 @@ function revive(s,id){
 function upgrade(s,uid){if(s.phase!=="camp")return false;const c=s.deck.find(c=>c.uid===uid&&!c.up);if(!c)return false;c.up=true;advance(s,"upgrades");return leave(s);}
 function purge(s,uid){if(!["camp","shop"].includes(s.phase)||s.gold<30||s.deck.length<=8||(s.phase==="shop"&&s.shopPurged))return false;const i=s.deck.findIndex(c=>c.uid===uid);if(i<0)return false;s.gold-=30;s.deck.splice(i,1);if(s.phase==="camp")return leave(s);s.shopPurged=true;return true;}
 function attune(s){if(s.phase!=="camp")return false;s.maxHp+=3;healHero(s,3);return leave(s);}
-function buy(s,id){if(s.phase!=="shop"||!s.shop.includes(id)||s.gold<45)return false;s.gold-=45;addCard(s,id);s.shop=s.shop.filter(x=>x!==id);return true;}
+function buy(s,id){if(s.phase!=="shop"||!s.shop.includes(id)||s.gold<45)return false;const before=receiptSnapshot(s);s.gold-=45;addCard(s,id);s.shop=s.shop.filter(x=>x!==id);s.eventResult=receipt(s,before,"The Bazaar","Card purchased");return true;}
 function buyRelic(s,id){
  const stock=s.shopRelics||[],price=relicPrice(id);
  if(s.phase!=="shop"||!stock.includes(id)||s.relics.includes(id)||!Number.isFinite(price)||s.gold<price)return false;
- s.gold-=price;grantRelic(s,id);s.shopRelics=stock.filter(x=>x!==id);return true;
+ const before=receiptSnapshot(s);s.gold-=price;grantRelic(s,id);s.shopRelics=stock.filter(x=>x!==id);s.eventResult=receipt(s,before,"The Bazaar","Relic purchased");return true;
 }
-function claim(s){if(s.phase!=="cache")return false;if(s.cache)grantRelic(s,s.cache);else s.gold+=30;return leave(s);}
+function claim(s){if(s.phase!=="cache")return false;const before=receiptSnapshot(s);if(s.cache)grantRelic(s,s.cache);else s.gold+=30;s.eventResult=receipt(s,before,"Relic Vault","Treasure claimed");return leave(s);}
 function exitShop(s){if(s.phase!=="shop")return false;return leave(s);}
 function eventData(s){return LOOMS.find(e=>e.id===s.event)||EVENTS.find(e=>e.id===s.event);}
 function canChoose(s,i){const choice=eventData(s)?.choices[i];if(!["event","loom"].includes(s.phase)||!choice)return false;const e=choice.effects;return s.gold>=(e.cost||0)&&s.hp>Math.abs(Math.min(0,e.hp||0))&&s.maxHp+Math.min(0,e.maxHp||0)>=15;}
@@ -1097,12 +1233,12 @@ function applyEffects(s,e,changes){
 
 
 }
-function chooseEvent(s,i){if(!canChoose(s,i))return false;const event=eventData(s),choice=event.choices[i],changes=[],oldCards=new Set(s.deck.map(c=>c.uid)),oldRelics=new Set(s.relics);applyEffects(s,choice.effects,changes);if(!changes.length){const id=rareCard(s,"uncommon");if(id){addCard(s,id);changes.push("Nothing to alter; the room leaves "+CARDS[id].name+".");}}if(s.phase==="event")advance(s,"events");s.history.push(event.name+" — "+choice.name+(changes.length?": "+changes.join(" · "):""));s.eventResult={name:event.name,choice:choice.name,changes:changes.length?changes:["No change."],items:[...s.deck.filter(c=>!oldCards.has(c.uid)).map(c=>({kind:"card",card:{...c}})),...s.relics.filter(id=>!oldRelics.has(id)).map(id=>({kind:"relic",id}))]};return leave(s);}
-function validSave(s){return !!(s&&[VERSION,"0.11.0","0.10.0","0.9.0","0.8.0","0.7.0","0.6.1","0.6.0","0.5.0","0.4.0","0.3.1","0.3.0","0.2.1","0.2.0","0.1.0"].includes(s.version)&&HEROES.some(h=>h.id===s.heroId)&&Array.isArray(s.deck)&&s.deck.every(c=>CARDS[c.id])&&Array.isArray(s.map)&&Array.isArray(s.path)&&["map","battle","reward","regent","camp","shop","cache","event","loom","victory","defeat"].includes(s.phase)&&Number.isFinite(s.hp)&&s.hp>=0);}
+function chooseEvent(s,i){if(!canChoose(s,i))return false;const event=eventData(s),choice=event.choices[i],changes=[],before=receiptSnapshot(s);applyEffects(s,choice.effects,changes);if(!changes.length){const id=rareCard(s,"uncommon");if(id){addCard(s,id);changes.push("Nothing to alter; the room leaves "+CARDS[id].name+".");}}if(s.phase==="event")advance(s,"events");s.history.push(event.name+" — "+choice.name+(changes.length?": "+changes.join(" · "):""));s.eventResult=receipt(s,before,event.name,choice.name,changes);return leave(s);}
+function validSave(s){return !!(s&&[VERSION,"0.12.0","0.11.0","0.10.0","0.9.0","0.8.0","0.7.0","0.6.1","0.6.0","0.5.0","0.4.0","0.3.1","0.3.0","0.2.1","0.2.0","0.1.0"].includes(s.version)&&HEROES.some(h=>h.id===s.heroId)&&Array.isArray(s.deck)&&s.deck.every(c=>CARDS[c.id])&&Array.isArray(s.map)&&Array.isArray(s.path)&&["map","battle","reward","regent","camp","shop","cache","event","loom","victory","defeat"].includes(s.phase)&&Number.isFinite(s.hp)&&s.hp>=0);}
 function migrateSave(s){
  if(!validSave(s))return null;
  if(!Array.isArray(s.allies))s.allies=[];
- if(![VERSION,"0.11.0","0.10.0","0.9.0","0.8.0","0.7.0","0.6.1","0.6.0","0.5.0","0.4.0","0.3.1","0.3.0"].includes(s.version)){
+ if(![VERSION,"0.12.0","0.11.0","0.10.0","0.9.0","0.8.0","0.7.0","0.6.1","0.6.0","0.5.0","0.4.0","0.3.1","0.3.0"].includes(s.version)){
   for(let i=0;i<s.map.length;i++)for(const n of s.map[i]){n.x=s.map[i].length===1?50:9+(n.col/(s.map[i].length-1))*82;n.y=0;n.next=(s.map[i+1]||[]).filter(m=>m.type==="boss"||Math.abs(n.col-m.col)<=1).map(m=>m.id);}
   s.quests=s.allies.length?[]:makeQuests(s);s.boons=[];s.eventHistory=[];s.explored=[];
   if(s.battle){Object.assign(s.battle,{fx:[],roundCards:0,roundGuard:0,roundDamage:0,lostHP:0});}
@@ -1122,10 +1258,11 @@ function migrateSave(s){
  }
  // Migrate old saved attack plans without recreating opponents or changing their HP.
  if(s.battle){
+  delete s.battle.drawDebt;
   const rank=s.room?.type,scale=1+Math.floor(s.floor/4)+(s.act||0)+(["elite","boss"].includes(rank)?2:0);
   for(const enemy of s.battle.enemies){
    for(const key of ["pattern","frenzy"])if(Array.isArray(enemy[key])){
-    enemy[key]=enemy[key].map(([kind,power])=>kind==="hex"?["attack",power+4+scale-Math.floor(scale/3)]:[kind,power]);
+    enemy[key]=enemy[key].map(([kind,power])=>kind==="hex"?["attack",power+4+scale-Math.floor(scale/3)]:["veil","vex"].includes(kind)?["brand",power*2+2]:[kind,power]);
    }
   }
   for(const action of s.battle.fx||[])if(action.kind==="spell")action.kind="strike";

@@ -6,7 +6,7 @@ function battle(hero="vela",act=0,type="battle",id=null){
 }
 function cast(s,id,target="e0"){s.battle.hand.push({id,uid:999,up:false});s.battle.energy=Math.max(s.battle.energy,3);assert.ok(D.play(s,999,target),id);}
 test("55 new universal cards are accessible to all champions, fully described and upgradeable",()=>{
- const wild=Object.entries(D.CARDS).filter(([,c])=>c.wild&&!c.eventOnly);assert.equal(wild.length,55);
+ const wild=Object.entries(D.CARDS).filter(([,c])=>c.wild&&!c.eventOnly&&!c.hero);assert.equal(wild.length,55);
  for(const h of D.HEROES)for(const [id,c] of wild){
   assert.ok(!c.hero);assert.ok(c.text.length>5);assert.notDeepEqual(D.cardData({id,up:true}).effects,c.effects);
   const s=battle(h.id);s.battle.enemies[0].hp=s.battle.enemies[0].maxHp=1000;s.battle.hand=[{id,uid:999}];s.battle.energy=20;
