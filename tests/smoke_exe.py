@@ -24,7 +24,7 @@ with tempfile.TemporaryDirectory() as tmp:
                 with urllib.request.urlopen(url + "/api/launcher-health", timeout=2) as r:
                     health = json.load(r)
                 assert health["app"] == "duskbound" and health["token"] == info["token"]
-                assert health["version"] == "0.10.0"
+                assert health["version"] == "0.11.0"
                 break
             except (OSError, ValueError, KeyError):
                 time.sleep(.2)

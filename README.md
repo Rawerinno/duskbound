@@ -1,6 +1,6 @@
 # Duskbound: Citadel of Embers
 
-**v0.10.0 — Menagerie of Dread**
+**v0.11.0 — Colossal Combat**
 
 An original single-player fantasy roguelike deckbuilder built in HTML, CSS and JavaScript. No server, dependency installation, account, LLM or network connection is required to play.
 
@@ -11,6 +11,14 @@ An original single-player fantasy roguelike deckbuilder built in HTML, CSS and J
 **Important:** Close the previous launcher first. Existing local-server saves retain their old map, deck, and living recruited companions; companions already at zero HP are recorded as fallen and can be revived at a Sanctum. Expeditions from before v0.5.0 start in Act I; v0.5.0 expeditions retain their act and in-progress encounter. Older saves receive an empty three-slot potion belt. Incomplete contracts carry their first-objective progress into the new two-stage structure. Begin a **new expedition** to roll a fresh pair of contracts, independently of the world seed. Use the same browser/profile and launcher address for saved runs. Portable ZIP `file://` saves are stored separately.
 
 **Portable:** Extract the ZIP and open `index.html`, or clone this repository. Run `python launch.py` from the source directory to launch the same local game.
+
+## Colossal Combat
+
+- Playing a card keeps the surviving hand visible and smoothly recenters the fan; only newly drawn cards receive a deal animation.
+- Champions, companions and every enemy silhouette are enlarged, with artwork allowed to extend beyond the combatant frame while health, intentions and card targets remain accessible.
+- All 30 ordinary events rewritten, 10 new events, and the five rare chambers refreshed. Choices alter your deck or apply one of 15 multi-battle pacts (both boons and dangers); no empty pass choices.
+- Sanctum rites use illustrated options and a result popup that shows the exact recovery, upgrade, removal, maximum HP increase or revived companion.
+- The 57-foe bestiary, 200 cards, 124 relics and existing saves are retained.
 
 ## Menagerie of Dread
 
@@ -24,7 +32,7 @@ An original single-player fantasy roguelike deckbuilder built in HTML, CSS and J
 - 200 original cards, including 90 champion-exclusive additions and 57 different foes: 27 ordinary enemies, 19 elite monsters, five Regents, five summoned minions and Vharak the Rift Tyrant. A seeded encounter bag rotates ordinary lead monsters without repeats until the roster is exhausted. Regents enrage below half HP.
 - 55 new universal cards: Aether debt, retained cards, exhaust, scaling multihits, Guard conversion, status harvest, execution, piercing, gold gambles and more. The Rat Duchess begins with five rats; the Bellfounder and Furnace Sovereign summon Kilnlings, the Bone Conductor taxes next-turn Aether, and the Ten-Metre King swings across the entire party. Act HP multipliers: 1.00/1.10/1.20/1.32/1.45; attack multipliers: 1.00/1.08/1.16/1.25/1.35, on top of the original base stats and floor scale.
 - Five distinct acts with sixteen stages each (80 route chambers in a full expedition), three opening chambers per act, irregular branching routes and a unique Regent at each summit. Each numeric or text seed reproduces map topology, events, encounters and rewards for the same decisions. Leave the seed empty for a new randomized run or use the reroll button.
-- Eight room types: Chamber, Event, Elite, Sanctum, Bazaar, Relic Vault, Eclipse Loom and Regent. One unique rare chamber appears on each map, with a different thematic event in each act. Thirty act-specific branching events with costs, outcomes and seeded risks. Acquired cards and relics are shown in dismissible, saved item reveals.
+- Eight room types: Chamber, Event, Elite, Sanctum, Bazaar, Relic Vault, Eclipse Loom and Regent. One unique rare chamber appears on each map, with a different thematic event in each act. Forty act-specific branching events with no pass options, deck transformations, duplicated cards, potion exchanges, upgrades, relics and 15 battle-altering pacts. Acquired cards and relics are shown in dismissible, saved item reveals.
 - **Rift invasion**: independent seeded 3% chance on entering any non-Regent chamber. Vharak replaces the room, scales by act and stage, changes attacks at half HP, and is immune to execution. Survive to claim 120+ embers, 18% maximum HP healing, an unowned rare relic (if available), a guaranteed potion and one of three upgraded rare cards. Map nodes retain their rift mark after victory; Regents are never replaced.
 - **Combat polish**: per-impact HP and Guard snapshots, animated HP gauges, target-directed attack movement, particles, critical vitality, mitigation indicators, high-contrast color-coded intents and numbers, refreshed Aether and card HUD, and a distinct demonic arrival with a custom original sprite and softer audio cues. Reduced-motion mode is supported.
 - Start alone. Two companion contracts drawn independently from 12 objectives and revealed only after beginning the expedition; earn up to two of four original companions by completing them. Track progress on the map or in Contracts. Each contract has two demanding objectives, both of which must be fulfilled; earned companions join at the beginning of the next battle, never during the current one. Living companions retain their exact health between fights and can be healed by cards or Sanctums. If a companion falls, it remains unavailable until you choose Rekindle at a Sanctum, reviving it at half maximum HP.

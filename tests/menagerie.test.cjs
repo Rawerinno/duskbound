@@ -27,3 +27,8 @@ test("new summoner recruits Wax Revenants with distinct art, no immediate attack
 test("0.9.0 save migration preserves battle and route",()=>{
  const {s,b,e}=battle(["guard",3]);s.version="0.9.0";const before=structuredClone(s);const loaded=D.migrateSave(s);assert.equal(loaded.version,D.VERSION);assert.deepEqual(loaded.path,before.path);assert.deepEqual(loaded.battle.enemies,before.battle.enemies);
 });
+
+test("0.10.0 migration preserves the entire combat hand, battle plan and companions",()=>{
+ const {s,b,e}=battle(["flurry",5]);s.version="0.10.0";s.allies=D.makeParty(["fox"]);const before=structuredClone(s);
+ const loaded=D.migrateSave(s);assert.equal(loaded.version,D.VERSION);assert.deepEqual(loaded.battle.hand,before.battle.hand);assert.deepEqual(loaded.battle.enemies,before.battle.enemies);assert.deepEqual(loaded.deck,before.deck);assert.deepEqual(loaded.path,before.path);assert.equal(loaded.allies[0].hp,before.allies[0].hp);
+});

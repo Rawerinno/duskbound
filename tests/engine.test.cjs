@@ -1,7 +1,7 @@
 const test=require("node:test"),assert=require("node:assert/strict"),D=require("../game.js");
 const start=(hero="vela",seed=42)=>{const s=D.createRun(hero,seed);assert.ok(D.enter(s,"0-0"));return s};
 test("six champions, 200 cards, solo start and two unique contracts",()=>{
- assert.equal(D.HEROES.length,6);assert.equal(Object.keys(D.CARDS).length,200);assert.equal(D.ENEMIES.length,6);assert.equal(D.QUESTS.length,12);assert.equal(D.EVENTS.length,30);
+ assert.equal(D.HEROES.length,6);assert.equal(Object.keys(D.CARDS).length,200);assert.equal(D.ENEMIES.length,6);assert.equal(D.QUESTS.length,12);assert.equal(D.EVENTS.length,40);
  for(const h of D.HEROES){const s=D.createRun(h.id,42);assert.equal(s.hp,h.hp);assert.equal(s.deck.length,13);assert.ok(D.validSave(s));assert.equal(s.map.length,16);assert.equal(s.allies.length,0);assert.equal(s.quests.length,2);assert.notEqual(D.questDef(s.quests[0]).ally,D.questDef(s.quests[1]).ally);}
 });
 test("1000 seeds: three opening battles, irregular connected DAG, all room types and only one Loom",()=>{
@@ -51,7 +51,7 @@ test("sanctum healing, upgrades, attune, purge and shop",()=>{
  s.phase="shop";s.room={type:"shop"};s.shop=["ward"];s.gold=50;assert.ok(D.buy(s,"ward"));assert.equal(s.gold,5);assert.equal(D.buy(s,"ward"),false);D.exitShop(s);
  s.phase="cache";s.room={type:"cache"};s.cache="amber";m=s.maxHp;D.claim(s);assert.equal(s.maxHp,m+5);assert.ok(s.relics.includes("amber"));
 });
-test("all 30 events and all five rare chamber choices work, are deterministic, and preserve state validity",()=>{
+test("all 40 events and all five rare chamber choices work, are deterministic, and preserve state validity",()=>{
  for(const e of [...D.EVENTS,...D.LOOMS])for(let i=0;i<e.choices.length;i++){
   const a=D.createRun("vela",66);a.gold=100;a.hp=50;a.phase=D.LOOMS.some(x=>x.id===e.id)?"loom":"event";a.event=e.id;a.room={type:a.phase};const b=JSON.parse(JSON.stringify(a));
   assert.ok(D.canChoose(a,i),e.id+" "+i);assert.ok(D.chooseEvent(a,i));assert.ok(D.chooseEvent(b,i));assert.deepEqual(a,b);assert.ok(D.validSave(a));assert.equal(a.floor,1);assert.ok(a.eventResult.changes.length);assert.equal(D.chooseEvent(a,i),false);
@@ -116,8 +116,8 @@ test("new quests are randomized independently of the world and persist on migrat
  assert.deepEqual(D.migrateSave(prior),expected);
 });
 
-test("five acts are distinct, with six exclusive events, dedicated enemies and five rare chambers",()=>{
- assert.equal(D.ACTS.length,5);assert.equal(D.ALL_ENEMIES.length,57);assert.equal(new Set(D.ALL_ENEMIES.map(e=>e.id)).size,57);assert.equal(new Set(D.ACTS.flatMap(a=>a.events)).size,30);assert.equal(D.LOOMS.length,5);
+test("five acts are distinct, with eight exclusive events, dedicated enemies and five rare chambers",()=>{
+ assert.equal(D.ACTS.length,5);assert.equal(D.ALL_ENEMIES.length,57);assert.equal(new Set(D.ALL_ENEMIES.map(e=>e.id)).size,57);assert.equal(new Set(D.ACTS.flatMap(a=>a.events)).size,40);assert.equal(D.LOOMS.length,5);
  for(let act=0;act<5;act++){const realm=D.ACTS[act],s=D.createRun("vela",act,5);s.act=act;const seen=new Set();
   for(let n=0;n<realm.normal.length;n++){const node=s.map[0][0];s.path=[];s.floor=0;s.phase="map";node.type="battle";s.demonRng=1234;assert.ok(D.enter(s,node.id));seen.add(s.battle.enemies[0].id);assert.ok(realm.normal.some(e=>e.id===s.battle.enemies[0].id));}
   assert.equal(seen.size,realm.normal.length);

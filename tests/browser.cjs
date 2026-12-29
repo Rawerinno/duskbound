@@ -7,15 +7,27 @@ async function ready(){
  throw Error("Launcher did not start.");
 }
 const sizes=[{width:1440,height:900},{width:1366,height:768},{width:1280,height:720},{width:390,height:844}];
-async function fits(page,selector){
+async function fits(page,selector,checkArtwork=false){
+ if(checkArtwork)await page.mouse.move(20,65);
  for(const size of sizes){
   await page.setViewportSize(size);await page.waitForTimeout(100);
-  const issue=await page.evaluate(selector=>{
+  const issue=await page.evaluate(({selector,checkArtwork})=>{
    const w=innerWidth,h=innerHeight,root=document.documentElement;
    if(root.scrollWidth>w+1||root.scrollHeight>h+1)return "document overflow "+root.scrollWidth+"x"+root.scrollHeight;
    for(const node of document.querySelectorAll(selector)){const r=node.getBoundingClientRect();if(r.width<1||r.height<1||r.top< -1||r.left< -1||r.bottom>h+1||r.right>w+1)return node.className+" outside viewport: "+JSON.stringify(r.toJSON());}
+   if(checkArtwork){
+    // Artwork is deliberately larger than its layout box; only interaction and HUD must stay inside the viewport.
+    for(const sprite of document.querySelectorAll(".combatant:not(.slain):not(.down) .combat-sprite")){
+     if(!sprite.offsetHeight||sprite.getBoundingClientRect().height/sprite.offsetHeight<1.12)return "combat artwork did not visibly expand: "+sprite.className;
+     if(getComputedStyle(sprite).pointerEvents!=="none")return "oversized artwork intercepts input: "+sprite.className;
+    }
+    for(const control of document.querySelectorAll(".combatant[data-drop-target],.combatant[data-drop-target] .intent,.combatant[data-drop-target] .vital-gauge,.hand .card:not(:disabled),.end-turn")){
+     const r=control.getBoundingClientRect(),x=r.left+r.width/2,y=r.top+r.height/2,hit=document.elementFromPoint(x,y),expected=control.closest("[data-drop-target]")||control;
+     if(!hit||!expected.contains(hit))return "combat target/controls obscured: "+control.className+" at "+x+","+y+" by "+hit?.className;
+    }
+   }
    return null;
-  },selector);assert.equal(issue,null,`${size.width}x${size.height}: ${issue}`);
+  },{selector,checkArtwork});assert.equal(issue,null,`${size.width}x${size.height}: ${issue}`);
  }
  await page.setViewportSize(sizes[1]);
 }
@@ -31,6 +43,43 @@ async function drag(page,card,target,valid){
  assert.equal(await target.evaluate(n=>n.classList.contains("drop-hot")),valid);
  await page.mouse.up();await page.waitForTimeout(350);await until(page,()=>!document.body.classList.contains("resolving"));
  assert.equal(await page.locator(".drag-ghost").count(),0);
+}
+// A frame-by-frame observer catches both the historical wholesale rerender and a hidden hand.
+async function watchHand(page,survivors){
+ await page.evaluate(ids=>{
+  const cards=ids.map(uid=>document.querySelector('.hand [data-card-uid="'+uid+'"]'));
+  if(cards.some(x=>!x))throw Error("Hand regression fixture missing card");
+  const centers=()=>cards.map(c=>{const r=c.closest(".hand-slot").getBoundingClientRect();return r.left+r.width/2});
+  const watch={cards,ids,start:centers(),positions:[],failure:null,resolving:false,frames:0,active:true};
+  const frame=()=>{
+   if(!watch.active)return;
+   watch.frames++;watch.resolving||=document.body.classList.contains("resolving");
+   for(const [i,card] of cards.entries()){
+    if(!card.isConnected||document.querySelector('.hand [data-card-uid="'+ids[i]+'"]')!==card){watch.failure??="surviving card node removed/recreated: "+ids[i];continue;}
+    let opacity=1,visible=true;
+    for(let n=card;n&&n!==document.body;n=n.parentElement){const css=getComputedStyle(n);opacity*=Number(css.opacity);if(css.visibility!=="visible"||css.display==="none")visible=false;}
+    if(!visible||opacity<.45||!card.getBoundingClientRect().height)watch.failure??="surviving card disappeared: "+ids[i]+" (opacity "+opacity+")";
+   }
+   if(!watch.failure)watch.positions.push(centers());requestAnimationFrame(frame);
+  };
+  window.handWatch=watch;requestAnimationFrame(frame);
+ },survivors);
+}
+async function inspectWatchedHand(page,{moves=false}={}){
+ await page.waitForTimeout(400);
+ const result=await page.evaluate(()=>{
+  const watch=window.handWatch;watch.active=false;
+  const hand=document.querySelector(".hand"),r=hand.getBoundingClientRect(),slots=[...hand.querySelectorAll(".hand-slot")].map(x=>x.getBoundingClientRect());
+  return {failure:watch.failure,resolving:watch.resolving,frames:watch.frames,start:watch.start,positions:watch.positions,
+    final:watch.cards.map(c=>{const b=c.closest(".hand-slot").getBoundingClientRect();return b.left+b.width/2}),
+    centering:Math.abs((slots[0].left+slots.at(-1).right)/2-(r.left+r.right)/2)};
+ });
+ assert.equal(result.failure,null);assert.ok(result.resolving&&result.frames>=3,"observed the hand during actual combat animation");
+ assert.ok(result.centering<5,"surviving hand is centered: "+result.centering);
+ if(moves){
+  const first=result.start[0],last=result.final[0];assert.ok(Math.abs(last-first)>25,"playing a card genuinely shifted the remaining cards");
+  assert.ok(result.positions.some(row=>row[0]>Math.min(first,last)+4&&row[0]<Math.max(first,last)-4),"remaining cards slide through intermediate positions instead of instantly jumping");
+ }
 }
 (async()=>{let browser,page;try{
  const url=await ready();browser=await chromium.launch({headless:true,...(process.env.CHROMIUM_PATH?{executablePath:process.env.CHROMIUM_PATH}:{})});page=await browser.newPage({viewport:sizes[1]});const errors=[];page.on("pageerror",err=>{errors.push(String(err));console.error("PAGE ERROR:",err)});
@@ -58,7 +107,7 @@ async function drag(page,card,target,valid){
  await page.locator(".route-node.reachable").first().click();await page.locator(".hand .card").first().waitFor();assert.equal(await page.getByRole("button",{name:"Log",exact:true}).count(),0);assert.equal(await page.locator(".intent-value").count(),1);assert.equal(await page.locator(".intent-label").count(),1);assert.equal(await page.locator(".intent-target").count(),1);assert.ok(await page.locator(".hand .effect-icon").count()>0);assert.equal(await page.locator(".hand .card").count(),5);assert.equal(await page.locator(".enemy").count(),1);assert.equal(await page.locator(".ally").count(),0);
  await until(page,()=>[...document.querySelectorAll(".combat-sprite")].every(x=>x.complete&&x.naturalWidth>0));
  await page.screenshot({path:path.join(root,"test-artifacts","first-battle-layout.png")});await page.locator(".enemy .status.poison").hover();await page.locator("#status-tooltip").waitFor({timeout:4000});assert.match(await page.locator("#status-tooltip").textContent(),/ignoring Guard/);assert.ok(await page.locator("#status-tooltip").isVisible());await page.mouse.move(20,65);
- await fits(page,".combatant,.hand .card,.end-turn,.aether-orb");await page.screenshot({path:path.join(root,"test-artifacts","battle-desktop.png")});
+ await fits(page,".combatant,.hand .card,.end-turn,.aether-orb",true);await page.screenshot({path:path.join(root,"test-artifacts","battle-desktop.png")});
  const before=await state(),attack=page.locator(".hand [data-target-kind=enemy]:enabled").first();
  await attack.click();await page.keyboard.press("1");assert.deepEqual(await state(),before,"click and keyboard must not cast");
  await drag(page,attack,page.locator('[data-drop-target="hero"]'),false);assert.deepEqual(await state(),before);
@@ -73,7 +122,7 @@ async function drag(page,card,target,valid){
  await resume(()=>{const s=JSON.parse(localStorage.getItem("duskbound-run"));Duskbound.available(s)[0].type="battle";localStorage.setItem("duskbound-run",JSON.stringify(s));});
  await page.locator(".route-node.reachable").first().click();await page.locator(".ally .intent-value").waitFor();assert.equal((await state()).allies[0].id,"sentinel");assert.equal((await state()).pendingAllies.length,0);assert.match(await page.locator(".ally .intent-extra").textContent(),/2 Guard/);
  await resume(()=>{const s=JSON.parse(localStorage.getItem("duskbound-run"));s.battle.hand=[{id:"ward",uid:999,up:false},...s.battle.hand.slice(0,4)];localStorage.setItem("duskbound-run",JSON.stringify(s));});
- const support=page.locator('.hand [data-card-uid="999"]');await drag(page,support,page.locator('[data-drop-target="ally-sentinel"]'),true);assert.equal((await state()).allies[0].block,6);assert.equal(await page.locator(".ally .hp-readout.shielded").count(),1);
+ const support=page.locator('.hand [data-card-uid="999"]');await drag(page,support,page.locator('[data-drop-target="ally-sentinel"]'),true);assert.equal((await state()).allies[0].block,6);assert.equal(await page.locator(".ally .hp-readout.shielded").count(),1);await fits(page,".combatant,.hand .card,.end-turn,.vital-gauge",true);
  await page.locator("#nav-deck").click();assert.equal(await page.locator("#modal .card").count(),8);await page.locator(".pagination button").last().click();assert.equal(await page.locator("#modal .card").count(),5);await page.locator("#close").click();
  await page.locator("#sound-toggle").click();assert.equal(await page.evaluate(()=>DuskSound.enabled()),false);await page.locator("#sound-toggle").click();assert.equal(await page.evaluate(()=>DuskSound.enabled()),true);
  await page.setViewportSize({width:390,height:844});await page.screenshot({path:path.join(root,"test-artifacts","battle-mobile.png")});await resume();assert.match(await page.locator(".round").textContent(),/ROUND 1/);
@@ -82,12 +131,18 @@ async function drag(page,card,target,valid){
  assert.equal(await page.locator(".elite-foe").count(),1);assert.equal(await page.locator(".enemy").count(),1);assert.equal(await page.locator(".enemy .hp-readout.shielded").count(),1);
  await page.locator(".enemy .status.burn").hover();assert.match(await page.locator("#status-tooltip").textContent(),/loses 2 stacks/);await page.screenshot({path:path.join(root,"test-artifacts","elite-status.png")});await page.mouse.move(20,65);
  // Seeded event and rare room fixtures still go through the public choice engine.
- await resume(()=>{let s=Duskbound.createRun("vela",5);s.phase="event";s.event="garden";s.room={type:"event"};s.hp=40;localStorage.setItem("duskbound-run",JSON.stringify(s));});
- assert.match(await page.locator(".event-content h1").textContent(),/Garden of Glass/);await fits(page,".event-choice,.event-panel");await page.screenshot({path:path.join(root,"test-artifacts","event-desktop.png")});await page.getByRole("button",{name:/Harvest the petals/}).click();assert.equal((await state()).hp,52);assert.equal((await state()).phase,"map");
+ await resume(()=>{const s=Duskbound.createRun("vela",5);s.act=1;s.demonRng=1234;const node=Duskbound.available(s)[0];node.type="event";Duskbound.enter(s,node.id);s.event="garden";s.hp=40;localStorage.setItem("duskbound-run",JSON.stringify(s));});
+ assert.match(await page.locator(".event-content h1").textContent(),/Garden of Glass/);await fits(page,".event-choice,.event-panel");await page.screenshot({path:path.join(root,"test-artifacts","event-desktop.png")});
+ await page.getByRole("button",{name:/Harvest the petals/}).click();let garden=await state();assert.equal(garden.hp,40);assert.equal(garden.phase,"map");assert.equal(garden.deck.filter(c=>c.up).length,2);assert.ok(garden.omens.some(o=>o.id==="glass-blood"&&o.remaining>0));
+ await page.locator(".omen-open").click();assert.match(await page.locator("#modal-title").textContent(),/Pacts & omens/);assert.match(await page.locator(".omen-list").textContent(),/Glass/i);await page.locator("#close").click();
+ // The choice changes the next actual encounter, not just its reward text.
+ await resume(()=>{const s=JSON.parse(localStorage.getItem("duskbound-run"));s.demonRng=1234;Duskbound.available(s)[0].type="battle";localStorage.setItem("duskbound-run",JSON.stringify(s));});
+ await page.locator(".route-node.reachable").first().click();const pact=await state();assert.ok(pact.battle.omenNames.includes("glass-blood"));assert.equal(pact.battle.might,4);assert.ok(pact.battle.enemies.every(e=>e.aegis>=1));
+ assert.equal(await page.locator(".player .status.might .effect-value").textContent(),"4");assert.ok(await page.locator(".enemy .status.aegis").count()>0);await page.locator(".omen-open").click();assert.match(await page.locator(".omen-list").textContent(),/This battle/);await page.locator("#close").click();await page.screenshot({path:path.join(root,"test-artifacts","glass-pact.png")});
  await resume(()=>{let s=Duskbound.createRun("vela",5);s.phase="loom";s.event="loom";s.room={type:"loom"};localStorage.setItem("duskbound-run",JSON.stringify(s));});
  await fits(page,".event-choice,.event-panel");await page.screenshot({path:path.join(root,"test-artifacts","loom-desktop.png")});await page.getByRole("button",{name:/Weave the Eclipse Sigil/}).click();assert.ok((await state()).relics.includes("eclipse"));assert.equal((await state()).maxHp,68);await page.locator(".reveal-relic").waitFor();assert.match(await page.locator(".reveal-relic h3").textContent(),/Eclipse Sigil/);await page.screenshot({path:path.join(root,"test-artifacts","relic-reveal.png")});await page.locator(".reveal-relic").click();await until(page,()=>!JSON.parse(localStorage.getItem("duskbound-run")).eventResult);
  await resume(()=>{let s=Duskbound.createRun("vela",7);s.phase="event";s.event="echo";s.room={type:"event"};s.gold=50;localStorage.setItem("duskbound-run",JSON.stringify(s));});
- await page.getByRole("button",{name:/Buy an echo/}).click();await page.locator(".reveal-card").waitFor();assert.equal((await state()).deck.length,15);assert.equal((await state()).eventResult.items.length,2);
+ await page.getByRole("button",{name:/Buy an echo/}).click();await page.locator(".reveal-card").waitFor();assert.equal((await state()).deck.length,15);assert.equal((await state()).eventResult.items.length,2);assert.equal((await state()).gold,50);assert.ok((await state()).omens.some(o=>o.id==="echo-army"&&o.remaining>0));
  await page.screenshot({path:path.join(root,"test-artifacts","card-reveal.png")});await page.locator(".reveal-card").click();await until(page,()=>JSON.parse(localStorage.getItem("duskbound-run")).eventResult?.items?.length===1);
  await resume();await page.locator(".reveal-card").waitFor();await page.getByRole("button",{name:"Continue",exact:true}).click();await until(page,()=>!JSON.parse(localStorage.getItem("duskbound-run")).eventResult);assert.equal((await state()).deck.length,15);
  // Alchemy belt and card fan: exercise real targeting and a full-belt victory.
@@ -121,9 +176,28 @@ async function drag(page,card,target,valid){
  await page.locator(".route-node.reachable").first().click();assert.equal(await page.locator(".battle-top .rail-relic").count(),4);assert.equal((await state()).battle.energy,4);assert.ok(await page.evaluate(()=>Duskbound.ACTS[1].normal.some(e=>e.id===JSON.parse(localStorage.getItem("duskbound-run")).battle.enemies[0].id)));await page.screenshot({path:path.join(root,"test-artifacts","mire-battle.png")});
  // Last act scary Regent renders with its own artwork, arena and frenzy behavior.
  await resume(()=>{const s=Duskbound.createRun("vela",5);s.act=4;s.regentsDefeated=Duskbound.ACTS.slice(0,4).map(a=>a.regent.id);s.relics=["embercrown","mireheart","forgesoul","astralaegis"];s.floor=15;s.path=[s.map[14][0].id];Duskbound.enter(s,"15-0");s.battle.enemies[0].hp=135;localStorage.setItem("duskbound-run",JSON.stringify(s));});
- await until(page,()=>[...document.querySelectorAll(".combat-sprite")].every(x=>x.complete&&x.naturalWidth>0));assert.match(await page.locator(".regent-foe h2").textContent(),/Ten-Metre King/);assert.match(await page.locator(".regent-foe .intent-extra").textContent(),/ENRAGED/);await fits(page,".combatant,.hand .card,.end-turn,.relic-rail");await page.screenshot({path:path.join(root,"test-artifacts","final-regent.png")});
+ await until(page,()=>[...document.querySelectorAll(".combat-sprite")].every(x=>x.complete&&x.naturalWidth>0));assert.match(await page.locator(".regent-foe h2").textContent(),/Ten-Metre King/);assert.match(await page.locator(".regent-foe .intent-extra").textContent(),/ENRAGED/);await fits(page,".combatant,.hand .card,.end-turn,.relic-rail",true);await page.screenshot({path:path.join(root,"test-artifacts","final-regent.png")});
  await resume(()=>{const s=Duskbound.createRun("vela",15);Duskbound.enter(s,"0-0");s.potions=["crimson","bastion","aether"];s.battle.hand=Array.from({length:10},(_,i)=>({id:["cleave","ward","flare","resolve","rally"][i%5],uid:1000+i}));s.battle.energy=4;localStorage.setItem("duskbound-run",JSON.stringify(s));});
  await fits(page,".hand .card,.combatant,.potion-belt");await page.screenshot({path:path.join(root,"test-artifacts","ten-card-hand.png")});
+ // The original issue: remaining cards must stay visible and slide, rather than disappear/redeal.
+ await resume(()=>{const s=Duskbound.createRun("vela",51);s.demonRng=1234;s.encounterBags={"citadel-lead":["mothhound"]};Duskbound.enter(s,"0-0");s.battle.enemies[0].hp=100;s.battle.hand=[{id:"cleave",uid:1500},{id:"resolve",uid:1501},{id:"ward",uid:1502},{id:"flare",uid:1503},{id:"rally",uid:1504}];s.battle.draw=[{id:"echo",uid:1505}];s.battle.energy=9;localStorage.setItem("duskbound-run",JSON.stringify(s));});
+ await page.mouse.move(20,65);await page.waitForTimeout(650);
+ await watchHand(page,[1501,1502,1503,1504]);
+ await drag(page,page.locator('[data-card-uid="1500"]'),page.locator('[data-drop-target="e0"]'),true);
+ await inspectWatchedHand(page,{moves:true});
+ assert.deepEqual((await state()).battle.hand.map(c=>c.uid),[1501,1502,1503,1504]);assert.equal(await page.locator('.hand [data-card-uid="1500"]').count(),0);
+ await page.screenshot({path:path.join(root,"test-artifacts","hand-recenter.png")});
+ // A draw effect retains the existing three nodes; only the newly drawn card is dealt.
+ await watchHand(page,[1502,1503,1504]);
+ await drag(page,page.locator('[data-card-uid="1501"]'),page.locator('[data-drop-target="hero"]'),true);
+ await inspectWatchedHand(page,{moves:true});
+ assert.deepEqual((await state()).battle.hand.map(c=>c.uid),[1502,1503,1504,1505]);assert.equal(await page.locator('.hand [data-card-uid="1505"]').count(),1);
+ // The same layout remains centered at the mobile breakpoint.
+ await page.setViewportSize(sizes[3]);await page.mouse.move(20,65);await page.waitForTimeout(300);
+ await watchHand(page,[1503,1504,1505]);
+ await drag(page,page.locator('[data-card-uid="1502"]'),page.locator('[data-drop-target="hero"]'),true);
+ await inspectWatchedHand(page,{moves:true});
+ assert.deepEqual((await state()).battle.hand.map(c=>c.uid),[1503,1504,1505]);await page.screenshot({path:path.join(root,"test-artifacts","hand-recenter-mobile.png")});await page.setViewportSize(sizes[1]);
  // Migration and UI regression: former spells and Hex use the same direct damage system.
  await resume(()=>{const s=Duskbound.createRun("orren",15);Duskbound.enter(s,"0-0");s.version="0.6.0";s.battle.might=1;s.battle.focus=4;s.battle.enemies[0].hp=s.battle.enemies[0].maxHp=100;s.battle.enemies[0].pattern=[["hex",7]];s.battle.hand=[{id:"flare",uid:1111},{id:"cleave",uid:1112},{id:"resonance",uid:1113}];s.battle.energy=3;localStorage.setItem("duskbound-run",JSON.stringify(s));});
  assert.equal(await page.locator(".status.focus,.hand .card.spell,.intent.hex,.intent.spell").count(),0);
@@ -140,14 +214,38 @@ async function drag(page,card,target,valid){
  await page.screenshot({path:path.join(root,"test-artifacts","treasury-shop.png")});
  const relicId=await page.locator(".market-relic").first().getAttribute("data-relic");await page.locator(".market-relic").first().click();assert.ok((await state()).relics.includes(relicId));assert.equal(await page.locator(".market-relic").count(),2);
  await page.getByRole("button",{name:/Leave bazaar/}).click();
- await resume(()=>{const s=Duskbound.createRun("vela",13);const node=Duskbound.available(s)[0];node.type="camp";Duskbound.enter(s,node.id);s.fallenAllies=["fox"];localStorage.setItem("duskbound-run",JSON.stringify(s));});
- await page.getByRole("button",{name:/Rekindle/}).click();await page.screenshot({path:path.join(root,"test-artifacts","rekindle.png")});
- await page.getByRole("button",{name:/Revive Ember Fox/}).click();assert.equal((await state()).phase,"map");assert.equal((await state()).allies[0].id,"fox");assert.equal((await state()).allies[0].hp,11);assert.deepEqual((await state()).fallenAllies,[]);
+ // Each Sanctum rite is an actual one-use choice with a matching, dismissible result popup.
+ for(const rite of ["rest","temper","attune","purge","rekindle"]){
+  await resume(()=>{const s=Duskbound.createRun("vela",13);s.demonRng=1234;const node=Duskbound.available(s)[0];node.type="camp";Duskbound.enter(s,node.id);s.hp=30;s.gold=75;s.allies=Duskbound.makeParty(["sentinel"]);s.allies[0].hp=5;s.fallenAllies=["fox"];localStorage.setItem("duskbound-run",JSON.stringify(s));});
+  if(rite==="rest"){await fits(page,".camp-screen .room-option");await page.screenshot({path:path.join(root,"test-artifacts","sanctum.png")});}
+  const choice=page.locator('.camp-screen .room-option[data-rite="'+rite+'"]');assert.equal(await choice.count(),1);await choice.click();
+  const titles={rest:"Rest complete",temper:"Card tempered",attune:"Vitality attuned",purge:"Card purged",rekindle:"Companion rekindled"};
+  if(rite==="temper"||rite==="purge"){assert.match(await page.locator("#modal-title").textContent(),rite==="temper"?/Temper a card/:/Purge a card/);await page.locator("#modal .card").first().click();}
+  if(rite==="rekindle"){await page.getByRole("button",{name:/Revive Ember Fox/}).click();}
+  const popup=page.locator('.camp-result[data-rite="'+rite+'"]');await popup.waitFor();assert.equal(await page.locator("#modal-title").textContent(),titles[rite]);assert.ok(await popup.locator(".camp-result-copy").isVisible());
+  const current=await state();assert.equal(current.phase,"map");assert.equal(current.floor,1);assert.equal(current.campResult.rite,rite);
+  if(rite==="rest"){
+   assert.equal(current.hp,49);assert.equal(current.allies[0].hp,19);
+   await resume();await popup.waitFor();assert.equal((await state()).hp,current.hp,"rest popup restores from save without healing twice");
+  }
+  if(rite==="temper"){
+   assert.equal(current.deck[0].up,true);assert.equal(current.deck.length,13);assert.ok(await popup.locator(".camp-result-card").isVisible());assert.match(await popup.locator(".camp-result-card").textContent(),/Sundering Arc/i);await fits(page,".camp-result,.camp-result-dismiss");
+  }
+  if(rite==="attune"){assert.equal(current.maxHp,79);assert.equal(current.hp,33);}
+  if(rite==="purge"){
+   assert.equal(current.gold,45);assert.equal(current.deck.length,12);assert.ok(!current.deck.some(c=>c.uid===1));assert.ok(await popup.locator(".camp-result-card").isVisible());assert.match(await popup.locator(".camp-result-card").textContent(),/Sundering Arc/i);
+  }
+  if(rite==="rekindle"){
+   const fox=current.allies.find(a=>a.id==="fox");assert.equal(fox.hp,11);assert.deepEqual(current.fallenAllies,[]);await page.screenshot({path:path.join(root,"test-artifacts","rekindle.png")});
+  }
+  await page.screenshot({path:path.join(root,"test-artifacts","sanctum-"+rite+".png")});
+  await popup.locator(".camp-result-dismiss").click();await until(page,()=>!JSON.parse(localStorage.getItem("duskbound-run")).campResult);assert.equal(await page.locator(".camp-result").isVisible(),false);
+ }
  // The new five-rat formation, actual special-card drops, and summon UI.
  await resume(()=>{const s=Duskbound.createRun("vela",51);s.act=1;s.map[0][0].type="elite";s.encounterBags={"mire-elite":["ratduchess"]};Duskbound.enter(s,"0-0");s.battle.hand=[{id:"needlechoir",uid:710},{id:"borrowedtomorrow",uid:711},{id:"ratapocalypse",uid:712},{id:"ironreversal",uid:713},{id:"sleeper",uid:714}];localStorage.setItem("duskbound-run",JSON.stringify(s));});
  assert.equal(await page.locator(".minion-foe").count(),5);assert.equal(await page.locator(".wild-card").count(),5);
  await until(page,()=>[...document.querySelectorAll(".combat-sprite")].every(x=>x.complete&&x.naturalWidth>0));
- await fits(page,".combatant,.hand .card,.end-turn");await page.screenshot({path:path.join(root,"test-artifacts","rat-duchess.png")});
+ await fits(page,".combatant,.hand .card,.end-turn",true);await page.screenshot({path:path.join(root,"test-artifacts","rat-duchess.png")});
  const rat=page.locator(".minion-foe").first();await drag(page,page.locator('[data-card-uid="710"]'),rat,true);assert.ok((await state()).battle.enemies.slice(1).some(e=>e.hp<e.maxHp));
  await resume(()=>{const s=JSON.parse(localStorage.getItem("duskbound-run"));for(const e of s.battle.enemies.slice(1))e.hp=0;s.battle.enemies[0].pattern=[["summon",2]];s.battle.enemies[0].step=0;localStorage.setItem("duskbound-run",JSON.stringify(s));});
  assert.match(await page.locator(".elite-foe .intent").textContent(),/Summon/);await page.locator(".end-turn").click();await until(page,()=>!document.body.classList.contains("resolving"));assert.equal(await page.locator(".minion-foe").count(),2);
@@ -163,12 +261,12 @@ async function drag(page,card,target,valid){
  await resume(()=>{const s=Duskbound.createRun("vela",42,42);s.demonRng=1972;s.map[0][0].type="camp";localStorage.setItem("duskbound-run",JSON.stringify(s));});
  await page.locator('[data-node="0-0"]').click();await page.locator(".demon-foe").waitFor();
  assert.equal((await state()).room.type,"demon");assert.equal(await page.locator(".rift-arena").count(),1);await until(page,()=>[...document.querySelectorAll(".combat-sprite")].every(x=>x.complete&&x.naturalWidth>0));
- await fits(page,".combatant,.hand .card,.end-turn,.vital-gauge");await page.screenshot({path:path.join(root,"test-artifacts","rift-vharak.png")});
+ await fits(page,".combatant,.hand .card,.end-turn,.vital-gauge",true);await page.screenshot({path:path.join(root,"test-artifacts","rift-vharak.png")});
  await resume(()=>{const s=JSON.parse(localStorage.getItem("duskbound-run"));s.battle.enemies[0].hp=50;s.battle.enemies[0].block=3;s.battle.hand=[{id:"cleave",uid:910}];localStorage.setItem("duskbound-run",JSON.stringify(s));});
  await drag(page,page.locator('[data-card-uid="910"]'),page.locator('[data-drop-target="e0"]'),true);assert.equal((await state()).battle.enemies[0].hp,46);assert.equal(await page.locator(".demon-foe .hp-current").textContent(),"46");
  await resume(()=>{const s=JSON.parse(localStorage.getItem("duskbound-run"));s.battle.enemies[0].hp=1;s.battle.enemies[0].aegis=0;s.battle.enemies[0].block=0;s.battle.hand=[{id:"cleave",uid:910}];localStorage.setItem("duskbound-run",JSON.stringify(s));});
  await drag(page,page.locator('[data-card-uid="910"]'),page.locator('[data-drop-target="e0"]'),true);await page.locator(".rift-reward").waitFor();assert.equal((await state()).reward.upgraded,true);
  await fits(page,".reward-grid .card,.reward-summary");await page.screenshot({path:path.join(root,"test-artifacts","rift-hoard.png")});
  await page.locator(".reward-grid .card").first().click();assert.equal((await state()).deck.at(-1).up,true);assert.equal(await page.locator(".route-node.demon.visited").count(),1);
- assert.deepEqual(errors,[]);console.log("New campaign: seed, ascending map, no-click casting, drag, sound, companion recruitment, support, event, Loom, save and viewport tests, elite artwork, shield UI, status tooltip, delayed recruitment, and persisted reward reveals passed.");
+ assert.deepEqual(errors,[]);console.log("New campaign: seed, ascending map, no-click casting, drag, sound, companion recruitment, support, event, Loom, save and viewport tests, elite artwork, shield UI, status tooltip, delayed recruitment, persisted reward reveals, seamless hand reconciliation/centering and oversized sprite targeting passed.");
  }catch(err){if(page){try{await page.screenshot({path:path.join(root,"test-artifacts","failure.png")});console.log("Layout on failure:",await page.evaluate(()=>[...document.querySelectorAll(".combatant,.statuses,.hand-slot,.potion-slot")].map(x=>({cls:x.className,rect:x.getBoundingClientRect().toJSON()}))));}catch(e){console.error(e)}}throw err;}finally{if(browser)await browser.close();server.kill();fs.rmSync(directory,{recursive:true,force:true});}})().catch(e=>{console.error(e);process.exitCode=1;});

@@ -1,7 +1,7 @@
 /* Duskbound: Citadel of Embers — original deterministic deckbuilder engine. */
 (function(root,factory){if(typeof module==="object"&&module.exports)module.exports=factory();else root.Duskbound=factory();})(typeof globalThis!=="undefined"?globalThis:this,function(){
 "use strict";
-const VERSION="0.10.0", MAX_ENERGY=3, FLOORS=16, LANES=5;
+const VERSION="0.11.0", MAX_ENERGY=3, FLOORS=16, LANES=5;
 const DEMON_CHANCE=.03;
 const POTION_SLOTS=3,POTION_CHANCES=Object.freeze({battle:.35,elite:.65,boss:1,demon:1});
 const POTIONS=Object.freeze({
@@ -478,51 +478,120 @@ const QUESTS=[
 ];
 const E=(id,name,art,desc,choices)=>({id,name,art,desc,choices});
 const O=(name,detail,effects)=>({name,detail,effects});
-const EVENTS=[
-E("wishing","The Wishing Well","lumen","A whisper rises from a well filled with fallen stars.",[O("Offer 18 embers","Heal 15 HP",{cost:18,heal:15}),O("Reach into the void","50%: relic; otherwise lose 8 HP",{chance:.5,win:{relic:true},lose:{hp:-8}}),O("Pass in silence","Nothing changes",{})]),
-E("smith","The Blind Smith","hammer","A smith listens to your deck like a ringing anvil.",[O("Pay the smith","25 embers · upgrade a random card",{cost:25,upgrade:1}),O("Gift your blood","Lose 7 HP · gain a rare card",{hp:-7,rare:true}),O("Leave","",{})]),
-E("mirror","Hall of Unwritten Faces","mirror","One reflection offers a life you never lived.",[O("Accept the reflection","Lose 4 max HP · upgrade 2 cards",{maxHp:-4,upgrade:2}),O("Shatter the glass","Gain 30 embers",{gold:30}),O("Walk away","",{})]),
-E("caravan","The Lost Caravan","rally","A stranded merchant offers a wager on the next road.",[O("Deliver the satchel","50%: +60 embers; otherwise lose 15",{chance:.5,win:{gold:60},lose:{gold:-15}}),O("Buy provisions","20 embers · heal 20 HP",{cost:20,heal:20}),O("Decline","",{})]),
-E("moth","A Thousand Paper Wings","shroud","A paper moth lands on your wrist, carrying a hidden prophecy.",[O("Read the wings","Gain an uncommon card",{uncommon:true}),O("Burn the prophecy","Lose 5 HP · gain 40 embers",{hp:-5,gold:40}),O("Release the moth","Heal 5 HP",{heal:5})]),
-E("crypt","The Sleeping Crypt","omen","Something moves beneath a coffin etched with gold.",[O("Open the coffin","55%: relic; otherwise lose 12 HP",{chance:.55,win:{relic:true},lose:{hp:-12}}),O("Seal it with embers","15 embers · heal 12 HP",{cost:15,heal:12}),O("Leave the dead","",{})]),
-E("garden","Garden of Glass","root","Flowers grow through a shattered glass roof.",[O("Harvest the petals","Heal 12 HP",{heal:12}),O("Plant a memory","Lose 6 HP · +6 max HP",{hp:-6,maxHp:6}),O("Prune your deck","Remove one random basic card",{remove:1})]),
-E("altar","The Hungry Altar","sacrifice","The altar asks for a piece of your future.",[O("Accept the bargain","Lose 10 HP · gain a relic",{hp:-10,relic:true}),O("Offer a card","Remove one random card · gain 25 embers",{remove:1,gold:25}),O("Refuse","",{})]),
-E("oracle","The Oracle of Smoke","prism","Two futures shimmer in the smoke, neither certain.",[O("Follow the golden future","60%: rare card; otherwise lose 6 HP",{chance:.6,win:{rare:true},lose:{hp:-6}}),O("Seek a safer future","Gain 15 embers and heal 6",{gold:15,heal:6}),O("Choose your own path","",{})]),
-E("vault","The Misplaced Key","bond","A strange key glows under a cracked statue.",[O("Unlock the secret","30 embers · gain a relic",{cost:30,relic:true}),O("Sell the key","Gain 35 embers",{gold:35}),O("Keep walking","",{})]),
-E("fire","Ashen Pilgrim","flare","A pilgrim asks you to share your flame.",[O("Share your vitality","Lose 5 HP · upgrade a random card",{hp:-5,upgrade:1}),O("Offer embers","20 embers · +5 max HP",{cost:20,maxHp:5}),O("Listen to the prayer","Heal 5 HP",{heal:5})]),
-E("echo","The Echo Market","echo","The market trades memories, not money.",[O("Trade a memory","Remove a random basic card · +20 embers",{remove:1,gold:20}),O("Buy an echo","25 embers · gain two uncommon cards",{cost:25,uncommon:2}),O("Do not trade","",{})]),
-E("storm","The Lightning Stair","spark","The stairs crackle with living lightning.",[O("Sprint through","70%: upgrade two cards; otherwise lose 10 HP",{chance:.7,win:{upgrade:2},lose:{hp:-10}}),O("Ground the current","15 embers · gain a rare card",{cost:15,rare:true}),O("Wait for it to pass","",{})]),
-E("beast","The Caged Beast","molten","A wounded creature watches you from a cage.",[O("Break its chains","Lose 7 HP · receive a relic",{hp:-7,relic:true}),O("Treat its wounds","15 embers · heal 10 HP and gain 12 embers",{cost:15,heal:10,gold:12}),O("Leave it","",{})]),
-E("clock","Clockwork Chapel","quicksilver","A clock counts backwards with every heartbeat.",[O("Wind the clock","Upgrade a card, lose 5 HP",{upgrade:1,hp:-5}),O("Sell the mechanism","Gain 25 embers",{gold:25}),O("Turn it off","Heal 8 HP",{heal:8})]),
-E("river","The Black River","requiem","A ferryman offers a passage across a river of memories.",[O("Pay the ferryman","20 embers · gain a rare card",{cost:20,rare:true}),O("Cross alone","50%: 45 embers; otherwise lose 8 HP",{chance:.5,win:{gold:45},lose:{hp:-8}}),O("Remain on this shore","",{})]),
-E("statue","The Kneeling Colossus","plate","A stone giant offers its last breath.",[O("Receive the breath","Gain 4 max HP and heal 8",{maxHp:4,heal:8}),O("Take its crown","Lose 6 HP · gain 45 embers",{hp:-6,gold:45}),O("Kneel in return","Upgrade one random card",{upgrade:1})]),
-E("fate","The Thread of Fate","resonance","A strand of your future hangs across the passage.",[O("Cut the thread","Remove a random basic card and heal 5",{remove:1,heal:5}),O("Tie a knot","Lose 5 max HP · gain two rare cards",{maxHp:-5,rare:2}),O("Leave fate untouched","",{})])
+// Pacts alter actual subsequent combats, not just currencies. Their lifespan counts battles entered.
+const OMENS=[
+ {id:"glass-blood",name:"Glass Blood",duration:3,text:"Start with +4 Might; every foe starts with 1 Aegis.",startMight:4,enemyAegis:1},
+ {id:"echo-army",name:"Echo Army",duration:3,text:"Draw 2 extra opening cards; every foe gains +3 Might.",startDraw:2,enemyRally:3},
+ {id:"hollow-hand",name:"Hollow Hand",duration:3,text:"+1 Aether each turn, but draw 2 fewer cards each turn.",startEnergy:1,roundEnergy:1,startDraw:-2,roundDraw:-2},
+ {id:"iron-rain",name:"Iron Rain",duration:2,text:"Start with 18 extra Guard; foes start with 3 Thorns.",startGuard:18,enemyThorns:3},
+ {id:"mirror-debt",name:"Mirror Debt",duration:3,text:"All enemies and your hero start with 7 Mark.",enemyMark:7,heroMark:7},
+ {id:"ash-fever",name:"Ash Fever",duration:3,text:"All enemies start with 8 Scorch; you start with 5 Chill.",enemyBurn:8,heroChill:5},
+ {id:"star-thief",name:"Star Thief",duration:2,text:"Begin with 2 temporary rare cards; enemies gain +4 Might.",temporary:2,enemyRally:4},
+ {id:"second-sun",name:"Second Sun",duration:2,text:"Start with +2 Aether and 2 Aegis; enemies gain 1 Aegis.",startEnergy:2,startAegis:2,enemyAegis:1},
+ {id:"worm-crown",name:"Worm Crown",duration:3,text:"Start with +2 Aether and +2 Might; an extra minion joins each encounter (maximum 6 foes).",startEnergy:2,startMight:2,ambush:1},
+ {id:"broken-clock",name:"Broken Clock",duration:3,text:"Start with +3 Aether; later turns get 1 less Aether.",startEnergy:3,roundEnergy:-1},
+ {id:"venom-vow",name:"Venom Vow",duration:3,text:"All enemies start with 8 Venom and +2 Might.",enemyPoison:8,enemyRally:2},
+ {id:"blind-sun",name:"Blind Sun",duration:2,text:"Start with 1 fewer card and +5 Might; foes start with 2 Frailty.",startDraw:-1,startMight:5,enemyWeak:2},
+ {id:"black-oath",name:"Black Oath",duration:2,text:"Every foe starts with +5 Might and 2 Aegis.",enemyRally:5,enemyAegis:2},
+ {id:"dream-ward",name:"Dream Ward",duration:3,text:"Start with 12 Guard and draw an extra card each turn.",startGuard:12,startDraw:1,roundDraw:1},
+ {id:"eclipse-tide",name:"Eclipse Tide",duration:2,text:"Begin with +2 Aether, +4 Might and 2 extra cards; foes start with 4 Thorns.",startEnergy:2,startMight:4,startDraw:2,enemyThorns:4}
 ];
-EVENTS.push(
- E("reedcoven","Coven of the Hollow Reeds","thornbloom","The reed-coven offers a pact in exchange for a piece of your vitality.",[O("Accept the covenant","Lose 8 HP · gain two uncommon cards",{hp:-8,uncommon:2}),O("Trade glass beads","25 embers · heal 20 HP",{cost:25,heal:20}),O("Refuse","",{})]),
- E("hollowboat","The Boat Without a Shore","frostlance","A glass canoe drifts towards a market beneath the swamp.",[O("Board the canoe","50%: relic; otherwise lose 10 HP",{chance:.5,win:{relic:true},lose:{hp:-10}}),O("Sell its oar","Gain 40 embers",{gold:40}),O("Walk away","",{})]),
- E("glassroots","Roots of the Drowned Tree","starward","Living roots pulse beneath the glass water.",[O("Take the sap","Heal 16 HP",{heal:16}),O("Graft a root","Lose 4 max HP · upgrade 3 cards",{maxHp:-4,upgrade:3}),O("Prune a thorn","Remove a basic card",{remove:1})]),
- E("slagpool","The Crucible's Pool","bloodbrand","A basin of liquid metal holds an immaculate blade.",[O("Reach into the furnace","Lose 12 HP · gain a rare card",{hp:-12,rare:1}),O("Pay the smith","30 embers · upgrade 3 cards",{cost:30,upgrade:3}),O("Leave","",{})]),
- E("forgebell","The Furnace Bell","crownward","A great bell tolls in an abandoned workshop.",[O("Strike the bell","60%: relic; otherwise lose 15 HP",{chance:.6,win:{relic:true},lose:{hp:-15}}),O("Temper your shield","20 embers · +6 maximum HP",{cost:20,maxHp:6}),O("Listen","Heal 7 HP",{heal:7})]),
- E("brassauction","The Brass Auction","corrosion","A gavel made of living brass decides the price of fate.",[O("Bid on the weapon","35 embers · gain two rare cards",{cost:35,rare:2}),O("Auction a memory","Remove a basic card · +45 embers",{remove:1,gold:45}),O("Decline","",{})]),
- E("starwell","Well of Dead Stars","stormsplit","A fragment of the sky comes to rest in your palm.",[O("Swallow the starlight","Lose 5 max HP · gain two rare cards",{maxHp:-5,rare:2}),O("Gather the sparks","Heal 20 HP",{heal:20}),O("Let it go","",{})]),
- E("moonarchive","The Moon Archive","hourglass","Empty pages describe your own future.",[O("Rewrite the pages","25 embers · upgrade 4 cards",{cost:25,upgrade:4}),O("Erase a memory","Remove two basic cards",{remove:2}),O("Close the book","Gain 30 embers",{gold:30})]),
- E("bonecomet","The Bone Comet","prismforge","A comet made of bone and starlight breaks above you.",[O("Gather its core","Lose 10 HP · gain a relic",{hp:-10,relic:true}),O("Gather its dust","Gain 60 embers",{gold:60}),O("Let the dust settle","Heal 10 HP",{heal:10})]),
- E("voidgate","The Gate of Unmaking","voidpierce","The gate offers a trade: a smaller life for a greater weapon.",[O("Trade your future","Lose 8 max HP · gain three rare cards",{maxHp:-8,rare:3}),O("Pay the toll","30 embers · heal 30 HP",{cost:30,heal:30}),O("Turn back","",{})]),
- E("lastbell","The Last Toll","soulreap","The bell remembers every creature that ever died here.",[O("Toll the bell","Lose 12 HP · upgrade 4 cards",{hp:-12,upgrade:4}),O("Hear the fallen","Heal 22 HP",{heal:22}),O("Take the clapper","Gain 70 embers",{gold:70})]),
- E("eclipsecourt","The Empty Court","phoenix","The regents' thrones wait for their final challenger.",[O("Claim an offering","40 embers · gain a relic",{cost:40,relic:true}),O("Burn the tribute","Gain 7 max HP and heal 12",{maxHp:7,heal:12}),O("Leave the court","",{})])
-);
+const omenById=id=>OMENS.find(o=>o.id===id);
+const EVENTS=[
+ E("wishing","The Wishing Well","lumen","The well spits back your own reflection, holding a crown of drowned stars. It will not let you leave empty-handed.",[
+ O("Buy the drowned crown","12 embers · random relic and Mirror Debt",{cost:12,relic:true,omen:"mirror-debt"}),O("Speak a forbidden wish","60%: two rare cards + Second Sun; 40%: Black Oath + one rare card",{chance:.6,win:{rare:2,omen:"second-sun"},lose:{rare:1,omen:"black-oath"}}),O("Drink the reflected sky","Transform 2 cards into random uncommons · Ash Fever",{transform:2,omen:"ash-fever"})]),
+ E("smith","The Blind Smith","hammer","A blind smith hears the history of every card. Your deck screams as he raises the hammer.",[
+ O("Break and remake","Transform 3 cards into random uncommons · Glass Blood",{transform:3,omen:"glass-blood"}),O("Temper a living weapon","Upgrade 3 cards · Iron Rain",{upgrade:3,omen:"iron-rain"}),O("Forge your own echo","Duplicate 2 random cards · Hollow Hand",{duplicate:2,omen:"hollow-hand"})]),
+ E("mirror","Hall of Unwritten Faces","mirror","Three reflections climb out of the glass, each wielding a different version of your deck.",[
+ O("Choose the beautiful liar","Gain 2 rare cards · Mirror Debt",{rare:2,omen:"mirror-debt"}),O("Shatter the broken you","Remove 2 basics · Black Oath",{remove:2,omen:"black-oath"}),O("Let your twin lead","Duplicate 2 cards · Echo Army",{duplicate:2,omen:"echo-army"})]),
+ E("caravan","The Lost Caravan","rally","A caravan of headless traders pulls a wagon full of sleeping weapons; the road behind you folds shut.",[
+ O("Take the cursed cargo","Gain a relic and random potion · Worm Crown",{relic:true,potions:1,omen:"worm-crown"}),O("Drive the nightmare wagon","Transform 2 cards · Broken Clock",{transform:2,omen:"broken-clock"}),O("Trade your stories","Upgrade 2 cards · Echo Army",{upgrade:2,omen:"echo-army"})]),
+ E("moth","A Thousand Paper Wings","shroud","A paper moth lands on your wrist, then a thousand others unfold into possible lives.",[
+ O("Read the wings","Gain an uncommon card · Dream Ward",{uncommon:1,omen:"dream-ward"}),O("Burn the prophecy","Gain a rare card · Ash Fever",{rare:1,omen:"ash-fever"}),O("Become the swarm","Duplicate 2 cards · Worm Crown",{duplicate:2,omen:"worm-crown"})]),
+ E("crypt","The Sleeping Crypt","omen","A coffin cracks and a skeletal hand deals you three cards made from its own bones.",[
+ O("Take the first bone","Gain a random relic · Black Oath",{relic:true,omen:"black-oath"}),O("Take the second bone","Remove 2 basics · Star Thief",{remove:2,omen:"star-thief"}),O("Take the third bone","Gain two uncommons · Iron Rain",{uncommon:2,omen:"iron-rain"})]),
+ E("garden","Garden of Glass","root","The glass flowers sing with a thousand crystal tongues. You must harvest, graft or cut the living garden.",[
+ O("Harvest the petals","Upgrade 2 cards · Glass Blood",{upgrade:2,omen:"glass-blood"}),O("Graft the glassvine","Transform 2 cards · Venom Vow",{transform:2,omen:"venom-vow"}),O("Prune the living garden","Remove 2 basics · Hollow Hand",{remove:2,omen:"hollow-hand"})]),
+ E("altar","The Hungry Altar","sacrifice","The altar opens a mouth and declares that it eats possibilities, not flesh.",[
+ O("Accept the bargain","Random relic · Worm Crown",{relic:true,omen:"worm-crown"}),O("Feed it a forgotten technique","Remove 2 basics · Mirror Debt",{remove:2,omen:"mirror-debt"}),O("Teach it an impossible secret","Gain 2 rare cards · Black Oath",{rare:2,omen:"black-oath"})]),
+ E("oracle","The Oracle of Smoke","prism","An oracle shows three futures. In one you carry a god's blade; in another, its shadow carries you.",[
+ O("Follow the golden future","60%: 3 rare cards + Second Sun; 40%: 1 rare card + Black Oath",{chance:.6,win:{rare:3,omen:"second-sun"},lose:{rare:1,omen:"black-oath"}}),O("Speak the dark prophecy","Transform 3 cards · Blind Sun",{transform:3,omen:"blind-sun"}),O("Refuse to be predicted","Upgrade 3 cards · Broken Clock",{upgrade:3,omen:"broken-clock"})]),
+ E("vault","The Misplaced Key","bond","A key inside a statue turns by itself and opens three doors into impossible chambers.",[
+ O("Door of teeth","Gain 2 rare cards · Worm Crown",{rare:2,omen:"worm-crown"}),O("Door of mirrors","Duplicate 2 cards · Mirror Debt",{duplicate:2,omen:"mirror-debt"}),O("Door of silence","Remove 3 basics · Hollow Hand",{remove:3,omen:"hollow-hand"})]),
+ E("fire","Ashen Pilgrim","flare","A pilgrim made entirely of fire asks which of your memories should survive the coming blaze.",[
+ O("Carry his ember","Gain a relic · Ash Fever",{relic:true,omen:"ash-fever"}),O("Burn your old techniques","Transform 3 cards · Broken Clock",{transform:3,omen:"broken-clock"}),O("Learn the flame dance","Gain 2 rare cards · Glass Blood",{rare:2,omen:"glass-blood"})]),
+ E("echo","The Echo Market","echo","The market trades memories, not money. Two versions of your future insist you buy them.",[
+ O("Trade a memory","Remove 2 basics · Blind Sun",{remove:2,omen:"blind-sun"}),O("Buy an echo","Gain two uncommon cards · Echo Army",{uncommon:2,omen:"echo-army"}),O("Sell your reflection","Duplicate 2 cards · Mirror Debt",{duplicate:2,omen:"mirror-debt"})]),
+ E("storm","The Lightning Stair","spark","The stairs coil like a lightning serpent. Every step rewrites the rules of the next battle.",[
+ O("Sprint through","70%: upgrade 4 cards + Dream Ward; 30%: Black Oath + rare card",{chance:.7,win:{upgrade:4,omen:"dream-ward"},lose:{rare:1,omen:"black-oath"}}),O("Bottle the thunder","Refill 2 random potion slots · Broken Clock",{potions:2,omen:"broken-clock"}),O("Let lightning possess you","Gain 2 rare cards · Eclipse Tide",{rare:2,omen:"eclipse-tide"})]),
+ E("beast","The Caged Beast","molten","A living siege beast bargains with its jailer. It has memorised the weaknesses of every creature in the Foundry.",[
+ O("Break its chains","Random relic · Worm Crown",{relic:true,omen:"worm-crown"}),O("Learn its hunting rhythm","Upgrade 3 cards · Venom Vow",{upgrade:3,omen:"venom-vow"}),O("Swap your cages","Transform 3 cards · Iron Rain",{transform:3,omen:"iron-rain"})]),
+ E("clock","Clockwork Chapel","quicksilver","A clock counts backwards; your future cards fall out through its broken face.",[
+ O("Wind the clock","Upgrade 3 cards · Broken Clock",{upgrade:3,omen:"broken-clock"}),O("Jam the mechanism","Remove 2 basics · Hollow Hand",{remove:2,omen:"hollow-hand"}),O("Borrow a century","Gain 3 rare cards · Black Oath",{rare:3,omen:"black-oath"})]),
+ E("river","The Black River","requiem","The ferryman wears your face. His boat is made of the cards you never played.",[
+ O("Offer your memories","Transform 2 cards · Mirror Debt",{transform:2,omen:"mirror-debt"}),O("Let the current choose","50%: relic + Star Thief; 50%: rare card + Black Oath",{chance:.5,win:{relic:true,omen:"star-thief"},lose:{rare:1,omen:"black-oath"}}),O("Become the ferryman","Remove 2 basics · Venom Vow",{remove:2,omen:"venom-vow"})]),
+ E("statue","The Kneeling Colossus","plate","A stone giant rises from its knees and offers to teach you the weight of an empire.",[
+ O("Wear its broken crown","Random relic · Iron Rain",{relic:true,omen:"iron-rain"}),O("Accept its ancient burden","Upgrade 3 cards · Hollow Hand",{upgrade:3,omen:"hollow-hand"}),O("Take the giant's shadow","Gain 2 rare cards · Glass Blood",{rare:2,omen:"glass-blood"})]),
+ E("fate","The Thread of Fate","resonance","A strand of your future wraps around your throat. You must cut it, weave it, or let it become a weapon.",[
+ O("Cut the thread","Remove 3 basics · Broken Clock",{remove:3,omen:"broken-clock"}),O("Tie a knot","Duplicate 3 cards · Hollow Hand",{duplicate:3,omen:"hollow-hand"}),O("Weave the weapon","Gain 2 rare cards · Star Thief",{rare:2,omen:"star-thief"})]),
+ E("reedcoven","Coven of the Hollow Reeds","thornbloom","A dozen witches stitch the next three encounters into a single living curse.",[
+ O("Accept the covenant","Gain 2 uncommons · Venom Vow",{uncommon:2,omen:"venom-vow"}),O("Steal the coven's familiar","Random relic · Worm Crown",{relic:true,omen:"worm-crown"}),O("Rewrite the covenant","Transform 3 cards · Ash Fever",{transform:3,omen:"ash-fever"})]),
+ E("hollowboat","The Boat Without a Shore","frostlance","A glass canoe floats against the current carrying a cargo of impossible futures.",[
+ O("Board the canoe","50%: relic + Dream Ward; 50%: rare card + Black Oath",{chance:.5,win:{relic:true,omen:"dream-ward"},lose:{rare:1,omen:"black-oath"}}),O("Steal its ghost oar","Upgrade 3 cards · Mirror Debt",{upgrade:3,omen:"mirror-debt"}),O("Break the hull","Remove 2 basics · Venom Vow",{remove:2,omen:"venom-vow"})]),
+ E("glassroots","Roots of the Drowned Tree","starward","Roots thread through your cards and sprout their forgotten counterparts.",[
+ O("Grow new branches","Duplicate 3 cards · Echo Army",{duplicate:3,omen:"echo-army"}),O("Graft a root","Upgrade 3 cards · Glass Blood",{upgrade:3,omen:"glass-blood"}),O("Cut the mother-root","Remove 3 basics · Worm Crown",{remove:3,omen:"worm-crown"})]),
+ E("slagpool","The Crucible's Pool","bloodbrand","Living metal folds into a weapon that recognises you as its unfinished maker.",[
+ O("Reach into the furnace","Gain 2 rare cards · Ash Fever",{rare:2,omen:"ash-fever"}),O("Pour the alloy over your deck","Transform 3 cards · Iron Rain",{transform:3,omen:"iron-rain"}),O("Cast a second self","Duplicate 2 cards · Echo Army",{duplicate:2,omen:"echo-army"})]),
+ E("forgebell","The Furnace Bell","crownward","Each toll of this bell summons a memory of the Foundry's last war.",[
+ O("Strike the bell three times","60%: relic + Second Sun; 40%: Black Oath + rare card",{chance:.6,win:{relic:true,omen:"second-sun"},lose:{rare:1,omen:"black-oath"}}),O("Temper your shield","Upgrade 3 cards · Iron Rain",{upgrade:3,omen:"iron-rain"}),O("Steal the clapper","Gain 2 rare cards · Broken Clock",{rare:2,omen:"broken-clock"})]),
+ E("brassauction","The Brass Auction","corrosion","A gavel made of living brass demands you wager the structure of your deck, not your gold.",[
+ O("Auction three old tricks","Remove 3 basics · Star Thief",{remove:3,omen:"star-thief"}),O("Bid your future","Gain a relic and 1 rare card · Black Oath",{relic:true,rare:1,omen:"black-oath"}),O("Rig the auction","Transform 3 cards · Hollow Hand",{transform:3,omen:"hollow-hand"})]),
+ E("starwell","Well of Dead Stars","stormsplit","A fragment of the sky comes to rest in your palm; its constellations beg to enter your hand.",[
+ O("Swallow the starlight","Gain 3 rare cards · Eclipse Tide",{rare:3,omen:"eclipse-tide"}),O("Gather the sparks","Refill all 3 potion slots · Ash Fever",{potions:3,omen:"ash-fever"}),O("Break the constellation","Transform 3 cards · Star Thief",{transform:3,omen:"star-thief"})]),
+ E("moonarchive","The Moon Archive","hourglass","Empty pages describe your own future, including every terrible choice you are about to make.",[
+ O("Rewrite the pages","Upgrade 4 cards · Broken Clock",{upgrade:4,omen:"broken-clock"}),O("Erase a memory","Remove 3 basics · Mirror Debt",{remove:3,omen:"mirror-debt"}),O("Copy an unwritten spell","Duplicate 3 cards · Hollow Hand",{duplicate:3,omen:"hollow-hand"})]),
+ E("bonecomet","The Bone Comet","prismforge","A comet made of skulls unrolls across the sky like an invitation to war.",[
+ O("Gather its core","Random relic · Worm Crown",{relic:true,omen:"worm-crown"}),O("Gather its sharp fragments","Gain 3 rare cards · Iron Rain",{rare:3,omen:"iron-rain"}),O("Redirect its fall","Transform 3 cards · Ash Fever",{transform:3,omen:"ash-fever"})]),
+ E("voidgate","The Gate of Unmaking","voidpierce","The gate offers a trade: it will erase part of who you are, then reconstruct you from the void.",[
+ O("Unmake your first self","Transform 4 cards into random uncommons · Black Oath",{transform:4,omen:"black-oath"}),O("Take the forbidden weapon","Gain 3 rare cards · Eclipse Tide",{rare:3,omen:"eclipse-tide"}),O("Unmake your chains","Remove 3 basics · Hollow Hand",{remove:3,omen:"hollow-hand"})]),
+ E("lastbell","The Last Toll","soulreap","The bell remembers every creature that ever died here. They are listening to your answer.",[
+ O("Toll the bell","Upgrade 4 cards · Worm Crown",{upgrade:4,omen:"worm-crown"}),O("Hear the fallen","Gain a relic · Star Thief",{relic:true,omen:"star-thief"}),O("Become the final voice","Gain 3 rare cards · Blind Sun",{rare:3,omen:"blind-sun"})]),
+ E("eclipsecourt","The Empty Court","phoenix","The five empty thrones argue over which impossible debt you should inherit.",[
+ O("Claim the crown of mirrors","Gain a relic · Mirror Debt",{relic:true,omen:"mirror-debt"}),O("Claim the nightmare throne","Gain 3 rare cards · Black Oath",{rare:3,omen:"black-oath"}),O("Claim the thief's throne","Remove 3 basics · Star Thief",{remove:3,omen:"star-thief"})]),
+ // Two exclusive additions in each act.
+ E("waxfeast","Banquet of Wax","lumen","Hundreds of wax guests applaud as a living candle declares you the guest of honour. The feast is your deck.",[
+ O("Eat the painted banquet","Gain 2 rare cards · Ash Fever",{rare:2,omen:"ash-fever"}),O("Offer your table manners","Transform 3 cards · Echo Army",{transform:3,omen:"echo-army"}),O("Wear the candle crown","Random relic · Worm Crown",{relic:true,omen:"worm-crown"})]),
+ E("duelfaces","The Duel of a Hundred Faces","cleave","A masked swordsman demands a duel with the part of you that has not yet been born.",[
+ O("Fight as a stranger","Transform 3 cards · Glass Blood",{transform:3,omen:"glass-blood"}),O("Split your identity","Duplicate 3 cards · Mirror Debt",{duplicate:3,omen:"mirror-debt"}),O("Steal his technique","Gain a rare card and upgrade 2 · Black Oath",{rare:1,upgrade:2,omen:"black-oath"})]),
+ E("tadpolecourt","The Tadpole Tribunal","briar","A parliament of colossal tadpoles prosecutes you for crimes committed by your future self.",[
+ O("Plead glorious guilt","Remove 3 basics · Worm Crown",{remove:3,omen:"worm-crown"}),O("Represent the swamp","Gain a relic · Venom Vow",{relic:true,omen:"venom-vow"}),O("Become your own witness","Duplicate 2 cards · Mirror Debt",{duplicate:2,omen:"mirror-debt"})]),
+ E("gutterdream","The Dream in the Gutter","shroud","A living dream begs to borrow your weapons; it promises to return something that has never existed.",[
+ O("Lend three techniques","Transform 3 cards · Star Thief",{transform:3,omen:"star-thief"}),O("Invite the dream into battle","Gain 2 rare cards · Blind Sun",{rare:2,omen:"blind-sun"}),O("Unravel its nightmare","Upgrade 3 cards · Hollow Hand",{upgrade:3,omen:"hollow-hand"})]),
+ E("livingassembly","The Living Assembly Line","hammer","A thousand mechanical hands reach for your deck while a brass foreman announces a new production run.",[
+ O("Mass-produce yourself","Duplicate 4 cards · Echo Army",{duplicate:4,omen:"echo-army"}),O("Scrap obsolete ideas","Remove 3 basics · Iron Rain",{remove:3,omen:"iron-rain"}),O("Authorize the forbidden prototype","Gain a relic and 2 rare cards · Black Oath",{relic:true,rare:2,omen:"black-oath"})]),
+ E("furnaceheart","The Furnace's Second Heart","molten","A mechanical heart beats three times, each beat a different set of rules.",[
+ O("Steal its first beat","Gain 2 rare cards · Broken Clock",{rare:2,omen:"broken-clock"}),O("Wear the beating heart","Gain a relic · Second Sun",{relic:true,omen:"second-sun"}),O("Restart the engine","Transform 4 cards · Ash Fever",{transform:4,omen:"ash-fever"})]),
+ E("starjury","The Jury of Dead Stars","prism","Twelve dying stars judge your past. Their verdict changes the battlefield itself.",[
+ O("Accept the supernova verdict","Gain 3 rare cards · Eclipse Tide",{rare:3,omen:"eclipse-tide"}),O("Prosecute the stars","Upgrade 4 cards · Mirror Debt",{upgrade:4,omen:"mirror-debt"}),O("Steal the verdict","Remove 3 basics · Star Thief",{remove:3,omen:"star-thief"})]),
+ E("orphanorbit","The Orphaned Orbit","hourglass","A moon without a planet orbits your hands, searching for a reason to exist.",[
+ O("Give it your old orbit","Transform 4 cards · Broken Clock",{transform:4,omen:"broken-clock"}),O("Make it your companion shadow","Random relic · Worm Crown",{relic:true,omen:"worm-crown"}),O("Collapse the orbit","Duplicate 3 cards · Hollow Hand",{duplicate:3,omen:"hollow-hand"})]),
+ E("eclipseopera","Opera of the Last Eclipse","soulreap","The stage is filled with every possible ending of your campaign. The conductor requires one final performance.",[
+ O("Sing the forbidden ending","Gain 3 rare cards · Eclipse Tide",{rare:3,omen:"eclipse-tide"}),O("Burn the score","Remove 3 basics · Ash Fever",{remove:3,omen:"ash-fever"}),O("Steal the conductor's baton","Gain a relic and upgrade 2 cards · Black Oath",{relic:true,upgrade:2,omen:"black-oath"})]),
+ E("kinglessrealm","The Kingdom Without a King","crownward","A city of shadows kneels before you, demanding that you choose the laws of your next kingdom.",[
+ O("Rule by impossible strength","Gain 3 rare cards · Glass Blood",{rare:3,omen:"glass-blood"}),O("Rule by endless time","Duplicate 3 cards · Broken Clock",{duplicate:3,omen:"broken-clock"}),O("Rule by sacrifice of memory","Remove 4 basics · Second Sun",{remove:4,omen:"second-sun"})])
+];
+for(const [i,ids] of [["waxfeast","duelfaces"],["tadpolecourt","gutterdream"],["livingassembly","furnaceheart"],["starjury","orphanorbit"],["eclipseopera","kinglessrealm"]].entries())ACTS[i].events.push(...ids);
 const LOOM=E("loom","The Eclipse Loom","fracture","A living eclipse spins lost futures into silver threads. Choose one destiny; the Loom will never reopen.",[
-O("Weave the Eclipse Sigil","Lose 8 maximum HP · permanent +1 opening Aether",{maxHp:-8,eclipse:true}),
-O("Unravel the past","Remove 2 basic cards · upgrade 3 random cards",{remove:2,upgrade:3}),
-O("Bargain with tomorrow","Lose 12 HP · gain 2 rare cards and 50 embers",{hp:-12,rare:2,gold:50}),
-O("Let the moon heal you","Restore 40% max HP · +4 maximum HP",{healFraction:.4,maxHp:4})
+ O("Weave the Eclipse Sigil","Lose 8 maximum HP · permanent +1 opening Aether",{maxHp:-8,eclipse:true}),
+ O("Unravel the past","Remove 3 basics · upgrade 3 cards · Second Sun",{remove:3,upgrade:3,omen:"second-sun"}),
+ O("Bargain with tomorrow","Gain 3 rare cards and a relic · Black Oath",{rare:3,relic:true,omen:"black-oath"}),
+ O("Steal the living thread","Duplicate 4 cards · Broken Clock",{duplicate:4,omen:"broken-clock"})
 ]);
 const LOOMS=[LOOM,
- E("mireloom","The Weeping Chalice","starward","A living spring speaks in the voices of the drowned.",[O("Drink the spring","Heal 40% max HP · +6 max HP",{healFraction:.4,maxHp:6}),O("Bind the covenant","Lose 6 HP · gain a relic and rare card",{hp:-6,relic:true,rare:1}),O("Let the waters take your past","Remove 2 basics · upgrade 3 cards",{remove:2,upgrade:3})]),
- E("forgeloom","Heart of the Ancient Forge","bloodbrand","The first furnace still beats.",[O("Forge your legend","Lose 7 HP · upgrade 5 cards",{hp:-7,upgrade:5}),O("Take molten treasure","Gain 100 embers · gain a rare card",{gold:100,rare:1}),O("Rekindle the flame","Heal 40% max HP",{healFraction:.4})]),
- E("starloom","The Celestial Orrery","hourglass","The mechanism turns a hundred dying stars.",[O("Turn the heavens","Lose 6 max HP · gain three rare cards",{maxHp:-6,rare:3}),O("Steal a constellation","Gain a relic · upgrade 3 cards",{relic:true,upgrade:3}),O("Rest beneath the stars","Heal 40% max HP · +5 max HP",{healFraction:.4,maxHp:5})]),
- E("voidloom","The Last Eclipse","crownward","Everything is silent before the final ascent.",[O("Accept the final pact","Lose 10 HP · gain 3 rare cards and temper 2",{hp:-10,rare:3,upgrade:2}),O("Claim the lost crown","Gain 10 max HP and heal 25 HP",{maxHp:10,heal:25}),O("Erase your wounds","Heal 60% max HP",{healFraction:.6})])
+ E("mireloom","The Weeping Chalice","starward","A living spring speaks in the voices of the drowned.",[O("Drink the spring","Upgrade 4 cards · Venom Vow",{upgrade:4,omen:"venom-vow"}),O("Bind the covenant","Gain a relic and 2 rare cards · Worm Crown",{relic:true,rare:2,omen:"worm-crown"}),O("Let the waters take your past","Remove 3 basics · transform 2 cards · Glass Blood",{remove:3,transform:2,omen:"glass-blood"})]),
+ E("forgeloom","Heart of the Ancient Forge","bloodbrand","The first furnace still beats.",[O("Forge your legend","Upgrade 5 cards · Iron Rain",{upgrade:5,omen:"iron-rain"}),O("Take molten treasure","Gain a relic and 3 rare cards · Black Oath",{relic:true,rare:3,omen:"black-oath"}),O("Rekindle the flame","Refill 3 potion slots and duplicate 3 cards · Second Sun",{potions:3,duplicate:3,omen:"second-sun"})]),
+ E("starloom","The Celestial Orrery","hourglass","The mechanism turns a hundred dying stars.",[O("Turn the heavens","Gain 4 rare cards · Eclipse Tide",{rare:4,omen:"eclipse-tide"}),O("Steal a constellation","Gain a relic · upgrade 4 cards · Star Thief",{relic:true,upgrade:4,omen:"star-thief"}),O("Rewrite the stars","Transform 5 cards · Hollow Hand",{transform:5,omen:"hollow-hand"})]),
+ E("voidloom","The Last Eclipse","crownward","Everything is silent before the final ascent.",[O("Accept the final pact","Gain 4 rare cards and temper 2 · Black Oath",{rare:4,upgrade:2,omen:"black-oath"}),O("Claim the lost crown","Gain 2 relics · Worm Crown",{relic:2,omen:"worm-crown"}),O("Erase your past","Remove 4 basics · upgrade 4 cards · Second Sun",{remove:4,upgrade:4,omen:"second-sun"})])
 ];
 const POOL=Object.keys(CARDS);
 function rng(s){s.rng=(Math.imul(s.rng,1664525)+1013904223)>>>0;return s.rng/4294967296;}
@@ -598,7 +667,7 @@ function riftRoll(s){const stream={rng:s.demonRng??riftSeed(s.seed)};const roll=
 function createRun(id,seed=Date.now(),contractSeed=freshContractSeed()){
  const hero=HEROES.find(h=>h.id===id);if(!hero)throw Error("Unknown hero");
  const numeric=seedValue(seed);
- const s={version:VERSION,heroId:id,seed:numeric,rng:numeric,act:0,regentsDefeated:[],actRewards:[],encounterBags:{},lastEncounter:{},hp:hero.hp,maxHp:hero.hp,gold:45,deck:[...hero.deck,"bond","rally","lumen"].map((id,i)=>({id,uid:i+1,up:false})),nextUid:hero.deck.length+4,relics:[],potions:Array(POTION_SLOTS).fill(null),potionRng:seedValue("alchemy:"+numeric),demonRng:riftSeed(numeric),demonVictories:0,allies:[],pendingAllies:[],fallenAllies:[],quests:[],boons:[],eventHistory:[],explored:[],floor:0,path:[],map:[],phase:"map",battle:null,reward:null,room:null,history:[],victories:0};
+ const s={version:VERSION,heroId:id,seed:numeric,rng:numeric,act:0,regentsDefeated:[],actRewards:[],encounterBags:{},lastEncounter:{},hp:hero.hp,maxHp:hero.hp,gold:45,deck:[...hero.deck,"bond","rally","lumen"].map((id,i)=>({id,uid:i+1,up:false})),nextUid:hero.deck.length+4,relics:[],omens:[],potions:Array(POTION_SLOTS).fill(null),potionRng:seedValue("alchemy:"+numeric),demonRng:riftSeed(numeric),demonVictories:0,allies:[],pendingAllies:[],fallenAllies:[],quests:[],boons:[],eventHistory:[],explored:[],floor:0,path:[],map:[],phase:"map",battle:null,reward:null,room:null,history:[],victories:0};
  s.map=makeMap(s);s.quests=makeQuests({rng:seedValue(contractSeed)});
  // Keep the 0.3.0 world RNG sequence (five historical contract draws), independently of the fresh contracts.
  for(let i=0;i<5;i++)rng(s);return s;
@@ -647,7 +716,21 @@ function beginBattle(s,type){
  else {const first=encounter(s,realm.normal,realm.id+"-lead");foes=[first];if(tier>=5&&rng(s)<.37+act*.035)foes.push(encounter(s,realm.normal,realm.id+"-support",[first.id]));}
  const enemies=foes.map((e,i)=>makeEnemy(s,e,type,"e"+i));
  for(const leader of foes)if(leader.escort)for(let i=0;i<leader.escort;i++)enemies.push(makeEnemy(s,SUMMONS[leader.summon],"minion","e"+enemies.length));
- s.battle={enemies,turn:1,energy:MAX_ENERGY+(h.bonus.energy||0)+relicSum(s,"energy")+relicSum(s,"roundEnergy"),block:(h.bonus.block||0)+relicSum(s,"guard")+relicSum(s,"roundGuard"),might:(h.bonus.might||0)+relicSum(s,"might")+s.relics.reduce((n,id)=>n+(RELICS.find(r=>r.id===id)?.bonusMight||0),0),aegis:relicSum(s,"aegis"),thorns:relicSum(s,"thorns"),regen:relicSum(s,"startRegen"),vulnerable:0,chill:0,mark:0,draw:shuffle(s,s.deck.map(c=>({...c}))),discard:[],hand:[],target:enemies[0].uid,log:["The chamber stirs. Your move."],fx:[],roundDamage:0,roundGuard:0,roundCards:0,lostHP:0};s.phase="battle";draw(s,5+relicSum(s,"draw")+relicSum(s,"roundDraw"));
+ s.battle={enemies,turn:1,energy:MAX_ENERGY+(h.bonus.energy||0)+relicSum(s,"energy")+relicSum(s,"roundEnergy"),block:(h.bonus.block||0)+relicSum(s,"guard")+relicSum(s,"roundGuard"),might:(h.bonus.might||0)+relicSum(s,"might")+s.relics.reduce((n,id)=>n+(RELICS.find(r=>r.id===id)?.bonusMight||0),0),aegis:relicSum(s,"aegis"),thorns:relicSum(s,"thorns"),regen:relicSum(s,"startRegen"),vulnerable:0,chill:0,mark:0,draw:shuffle(s,s.deck.map(c=>({...c}))),discard:[],hand:[],target:enemies[0].uid,log:["The chamber stirs. Your move."],fx:[],roundDamage:0,roundGuard:0,roundCards:0,lostHP:0};s.phase="battle";applyOmens(s);draw(s,Math.max(1,5+(s.battle.omenStartDraw||0)+relicSum(s,"draw")+relicSum(s,"roundDraw")));addOmenCards(s);
+}
+function applyOmens(s){
+ const b=s.battle,active=(s.omens||[]).filter(o=>o.remaining>0&&omenById(o.id)),defs=active.map(o=>omenById(o.id)),sum=k=>defs.reduce((n,o)=>n+(o[k]||0),0);
+ b.omenNames=defs.map(o=>o.id);b.omenStartEnergy=sum("startEnergy");b.omenStartDraw=sum("startDraw");b.omenRoundDraw=sum("roundDraw");b.omenRoundEnergy=sum("roundEnergy");b.omenTemporary=sum("temporary");
+ b.energy=Math.max(0,b.energy+sum("startEnergy"));b.block+=sum("startGuard");b.might+=sum("startMight");b.aegis+=sum("startAegis");b.mark+=sum("heroMark");b.chill+=sum("heroChill");
+ const minionDefs=[SUMMONS.waxskull,SUMMONS.rat,SUMMONS.clockmite,SUMMONS.kilnling,SUMMONS.voidlarva];
+ for(let i=0;i<sum("ambush")&&b.enemies.length<6;i++)b.enemies.push(makeEnemy(s,minionDefs[s.act||0],"minion","e-omen-"+i));
+ for(const e of b.enemies){e.aegis+=sum("enemyAegis");e.thorns+=sum("enemyThorns");e.rally=(e.rally||0)+sum("enemyRally");e.mark+=sum("enemyMark");e.burn+=sum("enemyBurn");e.poison+=sum("enemyPoison");e.weak+=sum("enemyWeak");}
+ s.omens=active.map(o=>({...o,remaining:o.remaining-1})).filter(o=>o.remaining>0);
+ if(defs.length)note(s,"Pacts active: "+defs.map(o=>o.name).join(" · "));
+}
+function addOmenCards(s){
+ const b=s.battle;
+ for(let i=0;i<(b.omenTemporary||0)&&b.hand.length<10;i++){const id=rareCard(s,"rare");if(id)b.hand.push({id,uid:s.nextUid++,up:false,temporary:true});}
 }
 function makeEnemy(s,e,rank,uid){
  const act=s.act||0,tier=s.floor,scale=7+Math.floor(tier/3)*3+act*5,minion=rank==="minion",power=1+Math.floor(tier/4)+act+(["elite","boss","demon"].includes(rank)?2:0),h=hero(s);
@@ -842,7 +925,7 @@ function usePotion(s,slot,target){
  if(!alive(b).some(t=>t.uid===b.target))b.target=alive(b)[0]?.uid||null;
  check(s);return true;
 }
-function energyCapacity(s){return MAX_ENERGY+relicSum(s,"roundEnergy")+(s.battle?.turn===1?(hero(s).bonus.energy||0)+relicSum(s,"energy"):0)+(s.battle?.turn%3===0?relicSum(s,"thirdRoundEnergy"):0);}
+function energyCapacity(s){return Math.max(0,MAX_ENERGY+relicSum(s,"roundEnergy")+(s.battle?.turn===1?(hero(s).bonus.energy||0)+relicSum(s,"energy")+(s.battle?.omenStartEnergy||0):(s.battle?.omenRoundEnergy||0))+(s.battle?.turn%3===0?relicSum(s,"thirdRoundEnergy"):0));}
 function recordRegent(s){
  const act=s.act||0,regent=actData(s).regent;
  if(!(s.regentsDefeated??=[]).includes(regent.id)){s.regentsDefeated.push(regent.id);advance(s,"regents");s.history.push(regent.name+" defeated.");}
@@ -925,7 +1008,7 @@ function endTurn(s){
  // Exposed on the party lasts until an enemy phase has been survived; Chill persists until an attack.
  for(const unit of [b,...s.allies])if(priorExposure.get(unit)>0&&unit.vulnerable>0)unit.vulnerable--;
  check(s);if(s.phase!=="battle")return true;
- b.turn++;const third=b.turn%3===0;b.energy=Math.max(0,MAX_ENERGY+relicSum(s,"roundEnergy")+(third?relicSum(s,"thirdRoundEnergy"):0)+(b.bankEnergy||0));b.bankEnergy=0;b.block=relicSum(s,"roundGuard")+(third?relicSum(s,"thirdRoundGuard"):0)+(b.bankGuard||0);b.bankGuard=0;if(third)b.might+=relicSum(s,"thirdRoundMight");relicHeal(s,relicSum(s,"roundHeal"));b.roundCards=0;b.roundGuard=0;b.roundDamage=0;for(const a of s.allies)a.block=0;for(const [uid,u] of [["hero",b],...s.allies.map(a=>[a.uid,a])])if(u.regen>0){const healed=healUnit(s,uid,u.regen);u.regen--;if(healed)fx(s,uid,uid,"heal",healed);}draw(s,Math.max(0,Math.max(3,5-Math.min(2,b.drawDebt||0))-b.hand.length)+relicSum(s,"roundDraw")+(third?relicSum(s,"thirdRoundDraw"):0));b.drawDebt=0;if(!alive(b).some(e=>e.uid===b.target))b.target=alive(b)[0]?.uid||null;note(s,"Round "+b.turn+" · your move.");return true;
+ b.turn++;const third=b.turn%3===0;b.energy=Math.max(0,MAX_ENERGY+relicSum(s,"roundEnergy")+(third?relicSum(s,"thirdRoundEnergy"):0)+(b.bankEnergy||0)+(b.omenRoundEnergy||0));b.bankEnergy=0;b.block=relicSum(s,"roundGuard")+(third?relicSum(s,"thirdRoundGuard"):0)+(b.bankGuard||0);b.bankGuard=0;if(third)b.might+=relicSum(s,"thirdRoundMight");relicHeal(s,relicSum(s,"roundHeal"));b.roundCards=0;b.roundGuard=0;b.roundDamage=0;for(const a of s.allies)a.block=0;for(const [uid,u] of [["hero",b],...s.allies.map(a=>[a.uid,a])])if(u.regen>0){const healed=healUnit(s,uid,u.regen);u.regen--;if(healed)fx(s,uid,uid,"heal",healed);}draw(s,Math.max(0,Math.max(1,Math.max(3,5-Math.min(2,b.drawDebt||0))+(b.omenRoundDraw||0))-b.hand.length)+relicSum(s,"roundDraw")+(third?relicSum(s,"thirdRoundDraw"):0));b.drawDebt=0;if(!alive(b).some(e=>e.uid===b.target))b.target=alive(b)[0]?.uid||null;note(s,"Round "+b.turn+" · your move.");return true;
 }
 function addCard(s,id){if(!CARDS[id])return false;s.deck.push({id,uid:s.nextUid++,up:false});advance(s,"cards");return true;}
 function grantRelic(s,id){const r=RELICS.find(r=>r.id===id);if(!r||s.relics.includes(id))return false;s.relics.push(id);advance(s,"relics");if(r.kind==="maxHP"){s.maxHp+=r.amount;healHero(s,r.amount);}if(r.kind==="gainGold")s.gold+=r.amount;return true;}
@@ -969,18 +1052,24 @@ function applyEffects(s,e,changes){
  for(const rarity of ["rare","uncommon"])if(e[rarity])for(let n=0;n<Number(e[rarity]);n++){const id=rareCard(s,rarity);addCard(s,id);changes.push("+"+CARDS[id].name);}
  if(e.upgrade)for(let n=0;n<e.upgrade;n++){const c=pick(s,s.deck.filter(x=>!x.up));if(c){c.up=true;advance(s,"upgrades");changes.push("Tempered "+CARDS[c.id].name);}}
  if(e.remove)for(let n=0;n<e.remove&&s.deck.length>8;n++){const basics=s.deck.filter(x=>CARDS[x.id].rarity==="common");const c=pick(s,basics.length?basics:s.deck);if(c){s.deck=s.deck.filter(x=>x.uid!==c.uid);changes.push("Removed "+CARDS[c.id].name);}}
- if(e.relic||e.eclipse){const id=e.eclipse?"eclipse":pick(s,regularRelics(s))?.id;if(id&&grantRelic(s,id))changes.push("Relic: "+RELICS.find(r=>r.id===id).name);else{s.gold+=25;changes.push("+25 embers");}}
+ if(e.transform){const candidates=shuffle(s,[...s.deck]).sort((a,b)=>Number(CARDS[a.id].rarity!=="common")-Number(CARDS[b.id].rarity!=="common")).slice(0,e.transform);for(const c of candidates){const id=rareCard(s,"uncommon");if(!id)continue;s.deck=s.deck.filter(x=>x.uid!==c.uid);addCard(s,id);changes.push(CARDS[c.id].name+" → "+CARDS[id].name);}}
+ if(e.duplicate){const chosen=shuffle(s,[...s.deck]).slice(0,e.duplicate);for(const c of chosen){addCard(s,c.id);s.deck.at(-1).up=!!c.up;changes.push("Echo: "+CARDS[c.id].name+(c.up?" +":""));}}
+ if(e.potions){const slots=Array.from({length:POTION_SLOTS},(_,i)=>i).sort((a,b)=>Number(!!s.potions[a])-Number(!!s.potions[b])).slice(0,e.potions);for(const slot of slots){const id=pick(s,Object.keys(POTIONS));s.potions[slot]=id;changes.push("Potion: "+POTIONS[id].name);}}
+ if(e.relic||e.eclipse)for(let n=0;n<(e.eclipse?1:Number(e.relic));n++){const id=e.eclipse?"eclipse":pick(s,regularRelics(s))?.id;if(id&&grantRelic(s,id))changes.push("Relic: "+RELICS.find(r=>r.id===id).name);else{const card=rareCard(s,"rare");if(card){addCard(s,card);changes.push("+"+CARDS[card].name);}}}
+ if(e.omen){const o=omenById(e.omen);if(o){s.omens??=[];const current=s.omens.find(x=>x.id===o.id);if(current)current.remaining+=o.duration;else s.omens.push({id:o.id,remaining:o.duration});changes.push("Pact: "+o.name+" · "+o.duration+" battles — "+o.text);}}
+
 }
 function chooseEvent(s,i){if(!canChoose(s,i))return false;const event=eventData(s),choice=event.choices[i],changes=[],oldCards=new Set(s.deck.map(c=>c.uid)),oldRelics=new Set(s.relics);applyEffects(s,choice.effects,changes);if(s.phase==="event")advance(s,"events");s.history.push(event.name+" — "+choice.name+(changes.length?": "+changes.join(" · "):""));s.eventResult={name:event.name,choice:choice.name,changes:changes.length?changes:["No change."],items:[...s.deck.filter(c=>!oldCards.has(c.uid)).map(c=>({kind:"card",card:{...c}})),...s.relics.filter(id=>!oldRelics.has(id)).map(id=>({kind:"relic",id}))]};return leave(s);}
-function validSave(s){return !!(s&&[VERSION,"0.9.0","0.8.0","0.7.0","0.6.1","0.6.0","0.5.0","0.4.0","0.3.1","0.3.0","0.2.1","0.2.0","0.1.0"].includes(s.version)&&HEROES.some(h=>h.id===s.heroId)&&Array.isArray(s.deck)&&s.deck.every(c=>CARDS[c.id])&&Array.isArray(s.map)&&Array.isArray(s.path)&&["map","battle","reward","regent","camp","shop","cache","event","loom","victory","defeat"].includes(s.phase)&&Number.isFinite(s.hp)&&s.hp>=0);}
+function validSave(s){return !!(s&&[VERSION,"0.10.0","0.9.0","0.8.0","0.7.0","0.6.1","0.6.0","0.5.0","0.4.0","0.3.1","0.3.0","0.2.1","0.2.0","0.1.0"].includes(s.version)&&HEROES.some(h=>h.id===s.heroId)&&Array.isArray(s.deck)&&s.deck.every(c=>CARDS[c.id])&&Array.isArray(s.map)&&Array.isArray(s.path)&&["map","battle","reward","regent","camp","shop","cache","event","loom","victory","defeat"].includes(s.phase)&&Number.isFinite(s.hp)&&s.hp>=0);}
 function migrateSave(s){
  if(!validSave(s))return null;
  if(!Array.isArray(s.allies))s.allies=[];
- if(![VERSION,"0.9.0","0.8.0","0.7.0","0.6.1","0.6.0","0.5.0","0.4.0","0.3.1","0.3.0"].includes(s.version)){
+ if(![VERSION,"0.10.0","0.9.0","0.8.0","0.7.0","0.6.1","0.6.0","0.5.0","0.4.0","0.3.1","0.3.0"].includes(s.version)){
   for(let i=0;i<s.map.length;i++)for(const n of s.map[i]){n.x=s.map[i].length===1?50:9+(n.col/(s.map[i].length-1))*82;n.y=0;n.next=(s.map[i+1]||[]).filter(m=>m.type==="boss"||Math.abs(n.col-m.col)<=1).map(m=>m.id);}
   s.quests=s.allies.length?[]:makeQuests(s);s.boons=[];s.eventHistory=[];s.explored=[];
   if(s.battle){Object.assign(s.battle,{fx:[],roundCards:0,roundGuard:0,roundDamage:0,lostHP:0});}
  }
+ s.omens=Array.isArray(s.omens)?s.omens.filter(o=>omenById(o?.id)&&Number.isInteger(o.remaining)&&o.remaining>0):[];
  s.potions=Array.from({length:POTION_SLOTS},(_,i)=>POTIONS[s.potions?.[i]]?s.potions[i]:null);
  s.potionRng??=seedValue("alchemy:"+s.seed);s.demonRng??=riftSeed(s.seed);s.demonVictories??=0;
  if(s.reward?.potion&&!POTIONS[s.reward.potion.id])s.reward.potion=null;
@@ -1005,5 +1094,5 @@ function migrateSave(s){
  retireFallen(s);
  s.version=VERSION;return s;
 }
-return {VERSION,FLOORS,LANES,DEMON,DEMON_CHANCE,POTIONS,POTION_SLOTS,POTION_CHANCES,potionChance,potionTargets,usePotion,discardPotion,claimPotion,energyCapacity,CARDS,HEROES,ALLIES,ENEMIES,ELITES,ALL_ENEMIES,ACTS,actData,REGENT_REWARDS,TYPES,RELICS,QUESTS,QUEST_PROGRESS:questProgress,EVENTS,LOOM,LOOMS,createRun,seedValue,makeParty,hero,available,canEnter,enter,cardData,describe,play,selectTarget,intent,enraged,attackPower,intentTarget,allyIntent,displayName,targetKind,legalTargets,endTurn,reward,chooseRegent,rest,revivableAllies,revive,upgrade,purge,attune,buy,buyRelic,relicPrice,claim,exitShop,eventData,canChoose,chooseEvent,questDef,validSave,migrateSave};
+return {VERSION,FLOORS,LANES,DEMON,DEMON_CHANCE,POTIONS,POTION_SLOTS,POTION_CHANCES,potionChance,potionTargets,usePotion,discardPotion,claimPotion,energyCapacity,CARDS,HEROES,ALLIES,ENEMIES,ELITES,ALL_ENEMIES,ACTS,actData,REGENT_REWARDS,TYPES,RELICS,QUESTS,QUEST_PROGRESS:questProgress,EVENTS,LOOM,LOOMS,OMENS,createRun,seedValue,makeParty,hero,available,canEnter,enter,cardData,describe,play,selectTarget,intent,enraged,attackPower,intentTarget,allyIntent,displayName,targetKind,legalTargets,endTurn,reward,chooseRegent,rest,revivableAllies,revive,upgrade,purge,attune,buy,buyRelic,relicPrice,claim,exitShop,eventData,canChoose,chooseEvent,questDef,validSave,migrateSave};
 });
