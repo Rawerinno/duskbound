@@ -1035,3 +1035,14 @@ body[data-phase=battle] .topbar{background:linear-gradient(90deg,#172c34f2,#1323
 .hand-card .effect.live-boosted .effect-value{text-shadow:0 0 7px #c5f6ad75,0 2px 3px #000b}
 .hand-card .effect.live-weakened .effect-value{text-shadow:0 0 5px #f4a88b66,0 2px 3px #000b}
 @media(max-width:720px){.relic-rush-option{gap:4px}.relic-rush-option strong{font-size:9px}.relic-rush-option small{font-size:8px}.relic-rush-option input{width:13px;height:13px;flex-basis:13px}}
+
+/* Explicitly bound long collections to their available HUD column at every viewport. */
+.map-footer{display:grid;grid-template-columns:minmax(0,auto) max-content minmax(0,1fr);box-sizing:border-box;min-width:0;width:100%;max-width:100%;overflow:hidden;justify-content:normal}
+.map-footer>.map-roster{min-width:0;max-width:min(32vw,220px);overflow:hidden}
+.map-footer>.relic-rail{min-width:0;width:100%;max-width:800px;margin-left:0;justify-self:end}
+.map-footer .relic-track,.battle-top .relic-track{flex:1 1 0;width:0;min-width:0;max-width:100%}
+.map-footer .relic-rail-items,.battle-top .relic-rail-items{flex:1 1 0;width:0;min-width:0}
+.battle-top .battle-loadout{width:100%;max-width:100%;min-width:0}
+.battle-top .relic-rail{flex:1 1 0;min-width:0;max-width:760px}
+@media(max-width:720px){.map-footer{column-gap:4px;padding-inline:5px}.map-footer>.map-roster{max-width:25vw}.map-footer .relic-rail{max-width:100%}.map-footer .map-ally{flex-shrink:0}}
+#app.map-screen,.battle-top{grid-template-columns:minmax(0,1fr)}
