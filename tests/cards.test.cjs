@@ -18,7 +18,7 @@ test("chamber rewards and shop offers always feature one exclusive and never off
   for(const list of [a.reward.cards]){
    assert.equal(new Set(list).size,list.length);assert.equal(list.length,3);assert.ok(list.some(id=>D.CARDS[id].hero===h.id));assert.ok(list.every(id=>!D.CARDS[id].hero||D.CARDS[id].hero===h.id));
   }
-  const b=D.createRun(h.id,seed,44);b.map[0][0].type="shop";assert.ok(D.enter(b,"0-0"));assert.equal(b.shop.length,4);assert.equal(new Set(b.shop).size,4);assert.ok(b.shop.some(id=>D.CARDS[id].hero===h.id));assert.ok(b.shop.every(id=>!D.CARDS[id].hero||D.CARDS[id].hero===h.id));
+  const b=D.createRun(h.id,seed,44);b.map[0][0].type="shop";b.demonRng=1234;assert.ok(D.enter(b,"0-0"));assert.equal(b.shop.length,4);assert.equal(new Set(b.shop).size,4);assert.ok(b.shop.some(id=>D.CARDS[id].hero===h.id));assert.ok(b.shop.every(id=>!D.CARDS[id].hero||D.CARDS[id].hero===h.id));
  }
 });
 test("event and rare site card gains respect champion and rarity",()=>{

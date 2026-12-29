@@ -8,7 +8,7 @@ test("1000 seeds: three opening battles, irregular connected DAG, all room types
  let count=new Set(),topology=new Set(),quests=new Set();
  for(let seed=0;seed<1000;seed++){const s=D.createRun("vela",seed,seed^0x9e3779b9);
  assert.equal(s.map[0].length,3);assert.ok(s.map[0].every(n=>n.type==="battle"));assert.equal(s.map.at(-1).length,1);assert.equal(s.map.at(-1)[0].type,"boss");assert.equal(s.map.flat().filter(x=>x.type==="loom").length,1);
- for(const t of Object.keys(D.TYPES))assert.ok(s.map.flat().some(n=>n.type===t),seed+" "+t);
+ for(const t of Object.keys(D.TYPES).filter(t=>t!=="demon"))assert.ok(s.map.flat().some(n=>n.type===t),seed+" "+t);
  for(let i=0;i<s.map.length-1;i++){const x=s.map[i],y=s.map[i+1];for(const n of x){assert.ok(n.next.length);assert.equal(new Set(n.next).size,n.next.length);assert.ok(n.next.every(id=>y.some(m=>m.id===id)));assert.ok(n.x>=7&&n.x<=93)}for(const n of y)assert.ok(x.some(m=>m.next.includes(n.id)));}
  count.add(s.map.flat().length);topology.add(JSON.stringify(s.map.map(r=>r.map(x=>x.next))));quests.add(s.quests.map(q=>q.id).join());
  }
@@ -39,7 +39,7 @@ test("combat reward, room routing and boss completion",()=>{
 test("dedicated elite monsters are stronger, unique, and never found in ordinary chambers",()=>{
  const s=start();const e=s.battle.enemies[0],base=D.ENEMIES.find(x=>x.id===e.id);assert.ok(e.maxHp>base.hp);assert.ok(e.pattern[0][1]>base.patterns[0][1]);
  const seen=new Set(),normalIds=new Set(D.ENEMIES.map(e=>e.id));assert.equal(D.ELITES.length,3);
- for(let seed=0;seed<100;seed++){const a=D.createRun("vela",seed),node=a.map.flat().find(n=>n.type==="elite");a.floor=node.row;a.path=[a.map[node.row-1].find(n=>n.next.includes(node.id)).id];assert.ok(D.enter(a,node.id));assert.equal(a.battle.enemies.length,1);const elite=a.battle.enemies[0];seen.add(elite.id);assert.ok(!normalIds.has(elite.id));assert.ok(elite.maxHp>D.ELITES.find(n=>n.id===elite.id).hp);assert.ok(elite.art>=16);}
+ for(let seed=0;seed<100;seed++){const a=D.createRun("vela",seed),node=a.map.flat().find(n=>n.type==="elite");a.floor=node.row;a.path=[a.map[node.row-1].find(n=>n.next.includes(node.id)).id];a.demonRng=1234;assert.ok(D.enter(a,node.id));assert.equal(a.battle.enemies.length,1);const elite=a.battle.enemies[0];seen.add(elite.id);assert.ok(!normalIds.has(elite.id));assert.ok(elite.maxHp>D.ELITES.find(n=>n.id===elite.id).hp);assert.ok(elite.art>=16);}
  assert.equal(seen.size,3);
 });
 test("sanctum healing, upgrades, attune, purge and shop",()=>{
@@ -117,11 +117,11 @@ test("new quests are randomized independently of the world and persist on migrat
 });
 
 test("five acts are distinct, with six exclusive events, dedicated enemies and five rare chambers",()=>{
- assert.equal(D.ACTS.length,5);assert.equal(D.ALL_ENEMIES.length,38);assert.equal(new Set(D.ALL_ENEMIES.map(e=>e.id)).size,38);assert.equal(new Set(D.ACTS.flatMap(a=>a.events)).size,30);assert.equal(D.LOOMS.length,5);
+ assert.equal(D.ACTS.length,5);assert.equal(D.ALL_ENEMIES.length,39);assert.equal(new Set(D.ALL_ENEMIES.map(e=>e.id)).size,39);assert.equal(new Set(D.ACTS.flatMap(a=>a.events)).size,30);assert.equal(D.LOOMS.length,5);
  for(let act=0;act<5;act++){const realm=D.ACTS[act],s=D.createRun("vela",act,5);s.act=act;const seen=new Set();
-  for(let n=0;n<realm.normal.length;n++){const node=s.map[0][0];s.path=[];s.floor=0;s.phase="map";node.type="battle";assert.ok(D.enter(s,node.id));seen.add(s.battle.enemies[0].id);assert.ok(realm.normal.some(e=>e.id===s.battle.enemies[0].id));}
+  for(let n=0;n<realm.normal.length;n++){const node=s.map[0][0];s.path=[];s.floor=0;s.phase="map";node.type="battle";s.demonRng=1234;assert.ok(D.enter(s,node.id));seen.add(s.battle.enemies[0].id);assert.ok(realm.normal.some(e=>e.id===s.battle.enemies[0].id));}
   assert.equal(seen.size,realm.normal.length);
-  for(let n=0;n<realm.events.length;n++){const node=s.map[0][0];s.path=[];s.floor=0;s.phase="map";node.type="event";assert.ok(D.enter(s,node.id));assert.ok(realm.events.includes(s.event));}
+  for(let n=0;n<realm.events.length;n++){const node=s.map[0][0];s.path=[];s.floor=0;s.phase="map";node.type="event";s.demonRng=1234;assert.ok(D.enter(s,node.id));assert.ok(realm.events.includes(s.event));}
   assert.equal(s.eventHistory.length,realm.events.length);assert.equal(new Set(s.eventHistory).size,realm.events.length);
  }
 });
@@ -163,7 +163,7 @@ test("every Regent has a dangerous second-phase pattern, first four cannot end t
 });
 
 test("alchemy is seeded independently, and observed drop rates match 35%/65%/100%",()=>{
- assert.deepEqual(D.POTION_CHANCES,{battle:.35,elite:.65,boss:1});
+ assert.deepEqual(D.POTION_CHANCES,{battle:.35,elite:.65,boss:1,demon:1});
  assert.equal(Object.keys(D.POTIONS).length,8);
  const rates={battle:0,elite:0,boss:0},kinds=new Set();
  for(const type of Object.keys(rates))for(let i=0;i<600;i++){

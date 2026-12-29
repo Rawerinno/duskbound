@@ -661,3 +661,102 @@ body[data-phase=battle] .topbar{background:linear-gradient(90deg,#172c34f2,#1323
  .battle-screen .arena.swarm-arena .health-text{font-size:8px}
  .wild-key{font-size:7px;padding:1px 2px}
 }
+
+/* ─── v0.9: Riftfall combat presentation ─── */
+:root{--ink-gold:#f8dfaf;--hud-cyan:#9ad9ef;--hud-vital:#ffaca0;--hud-leaf:#a4e6ac}
+.topbar .stat{font-variant-numeric:tabular-nums;gap:4px}
+.topbar .stat-vitality .stat-icon,.topbar .stat-vitality strong{color:var(--hud-vital)}
+.topbar .stat-embers .stat-icon,.topbar .stat-embers strong{color:#f5d490}
+.topbar .stat-act .stat-icon{color:#cfbaff}
+.topbar .stat-chamber .stat-icon{color:#8ed7ce}
+.battle-screen .battle-topline{border-bottom:1px solid #d5b98d30;padding-bottom:3px}
+.battle-screen .round{border-color:#9bb2be66;background:linear-gradient(120deg,#1a3b46d9,#12202e);color:#c6eff5;box-shadow:0 3px 12px #0006;letter-spacing:.1em}
+.battle-screen .hp-readout{--vital-fill:linear-gradient(180deg,#fba899 0%,#d45a56 44%,#9d283e 100%);width:min(94%,238px);font-variant-numeric:tabular-nums}
+.battle-screen .player .hp-readout,.battle-screen .ally .hp-readout{--vital-fill:linear-gradient(180deg,#a4e6bc,#51b88c 52%,#267057)}
+.battle-screen .hp-readout.shielded{--vital-fill:linear-gradient(180deg,#b3eaff,#52a4e7 52%,#2471ae)}
+.battle-screen .hp-readout.critical:not(.shielded){--vital-fill:linear-gradient(180deg,#ff9b72,#df4837 52%,#942337)}
+.vital-gauge{width:100%;height:13px;border:1px solid #d0b69d94;border-radius:4px;position:relative;background:linear-gradient(#0b1018,#29202a);box-shadow:inset 0 2px 3px #000b,0 2px 7px #000b;overflow:hidden}
+.vital-gauge .health{position:absolute!important;inset:0;opacity:0;width:100%!important;height:100%!important}
+.vital-fill{position:absolute;inset:0 auto 0 0;width:var(--hp-ratio,100%);background:var(--vital-fill);transition:width .34s cubic-bezier(.15,.55,.3,1),background .25s;box-shadow:inset 0 1px 0 #fff6;pointer-events:none}
+.hp-readout.shielded .vital-gauge{border-color:#b0dfff;box-shadow:0 0 12px #69c5ed5a}
+.hp-readout.critical .vital-gauge{border-color:#fb8d70}
+.battle-screen .vital-line{min-height:20px;gap:7px}
+.battle-screen .vital-line .hp-numbers{font:800 clamp(12px,1.4vw,19px)/1.1 Arial,sans-serif;letter-spacing:.015em;text-shadow:0 2px 2px #000,0 0 7px #000}
+.hp-current{color:#fff3dd}.hp-slash,.hp-max{color:#e2c9b5;font-size:.73em;font-weight:600}
+.hp-readout.critical .hp-current{color:#ffb397}
+.battle-screen .hp-readout .guard-indicator{background:#1b4162e8;border:1px solid #8cc9f1;box-shadow:0 1px 5px #0008}
+.battle-screen .hp-readout .guard-indicator .effect-value{font-size:clamp(11px,1.2vw,16px);font-weight:850}
+.battle-screen .combatant .intent{--intent-color:#ffae97;background:linear-gradient(140deg,#231923e6,#111b22e8)!important;border:1px solid color-mix(in srgb,var(--intent-color) 45%,transparent);border-radius:8px;box-shadow:0 5px 13px #0008;min-height:32px;padding:3px 8px!important;align-self:start;justify-self:center}
+.battle-screen .combatant .intent.guard,.battle-screen .combatant .intent.aegis,.battle-screen .combatant .intent.chill{--intent-color:#a6e2ff}
+.battle-screen .combatant .intent.heal{--intent-color:#9ce7a8}
+.battle-screen .combatant .intent.expose,.battle-screen .combatant .intent.thorn{--intent-color:#f1d08a}
+.battle-screen .combatant .intent.drain{--intent-color:#d7b8ff}
+.battle-screen .combatant .intent.summon,.battle-screen .combatant .intent.rally{--intent-color:#bee99b}
+.battle-screen .combatant .intent.charge{--intent-color:#ffc886}
+.battle-screen .combatant .intent.sweep{--intent-color:#ff957d;border-color:#e6876d}
+.battle-screen .combatant .intent.defeated{--intent-color:#b7a7a7}
+.battle-screen .intent .intent-symbol{color:var(--intent-color);flex:none;font-size:clamp(18px,2.1vw,30px);width:auto;min-width:24px;padding-right:2px}
+.battle-screen .intent .intent-value{font:850 clamp(18px,2.1vw,30px)/1 Arial,sans-serif;letter-spacing:-.03em}
+.battle-screen .intent .intent-label{font-size:clamp(8px,.75vw,11px);font-weight:750;color:#fff4df}
+.battle-screen .intent .intent-target{color:#d9c8b7;font-weight:650;font-size:clamp(8px,.72vw,11px)}
+.battle-screen .intent .intent-extra{font-size:9px;color:var(--intent-color)}
+.battle-screen .combatant .statuses{gap:4px}
+.battle-screen .combatant .status{border-left:2px solid var(--effect-color,#c8b4a0);box-shadow:0 2px 5px #0008;font-variant-numeric:tabular-nums}
+.battle-screen .aether-orb{display:flex;align-items:center;justify-content:center;transform:none;border-radius:50%;border:2px solid #b8e4ed;background:radial-gradient(circle at 35% 20%,#85dfe4,#307e9a 38%,#142c4e 85%);box-shadow:inset 0 0 0 3px #244c70,inset 0 0 20px #abffff45,0 0 20px #68cbe55c,0 7px 12px #000b}
+.aether-orb .aether-current{font:850 clamp(24px,4.5vh,42px)/1 Arial,sans-serif;color:#f2ffff;text-shadow:0 2px 3px #0e2d38}
+.aether-orb .aether-cap{font:700 clamp(12px,2.2vh,20px)/1 Arial,sans-serif;color:#b9dfa8;align-self:flex-end;margin-bottom:24%}
+.aether-orb.empty{filter:saturate(.35);border-color:#97a0aa}
+.battle-screen .hand-card .cost{background:radial-gradient(circle at 30% 20%,#6eadd1,#214f74 58%,#102939);border-color:#a6d9fc;box-shadow:0 2px 6px #000d;font-weight:850}
+.battle-screen .hand-card .effect-value{font-size:clamp(11px,1.08vw,16px);font-weight:850;color:var(--effect-color,#f3e5cd);font-variant-numeric:tabular-nums}
+.battle-screen .hand-card .effect-label{font-weight:650;color:#ede2d3}
+.battle-screen .hand-card .card-art{box-shadow:inset 0 0 12px #0006,0 2px 4px #0008}
+.battle-screen .hand .card{animation:rift-card-deal .38s cubic-bezier(.2,.8,.25,1) both;animation-delay:calc(min(var(--card-order,0),6)*28ms)}
+@keyframes rift-card-deal{from{opacity:0;translate:0 18px;scale:.96}to{opacity:1;translate:0 0;scale:1}}
+.battle-screen .end-turn{border:1px solid #ace0ed;background:linear-gradient(155deg,#345e69,#1b344c 62%,#122636);color:#e9ffff;box-shadow:inset 0 0 0 2px #8ad2dc2e,0 5px 16px #0009;text-shadow:0 2px 3px #000;font-weight:850;letter-spacing:.075em}
+.battle-screen .end-turn:hover:not(:disabled){filter:brightness(.88);box-shadow:inset 0 0 0 2px #8ad2dc65,0 0 18px #76c3d14a}
+.battle-screen .enemy-phase .combatant.enemy .intent{border-color:#ec9a82}
+.battle-screen .combatant.fx-fallen .combat-sprite{filter:grayscale(.95) brightness(.6);opacity:.35;transition:opacity .32s,filter .32s}
+.combat-trail{position:fixed;z-index:100;pointer-events:none;height:4px;transform-origin:left center;transform:rotate(var(--trail-angle));background:linear-gradient(90deg,transparent 3%,var(--fx-color) 55%,#fff5d5 92%,transparent);box-shadow:0 0 12px var(--fx-color);animation:trail-dart .42s ease-out both}
+@keyframes trail-dart{0%{opacity:0;scale:0 1}21%{opacity:1;scale:1 1}100%{opacity:0;scale:1 .1}}
+.battle-screen .combatant .impact-ring{position:absolute;z-index:6;left:50%;top:43%;width:48px;height:48px;border:2px solid var(--fx-color);background:radial-gradient(circle,var(--fx-color) 0%,transparent 65%);box-shadow:0 0 24px var(--fx-color);border-radius:50%;pointer-events:none;animation:rift-impact .58s cubic-bezier(.1,.65,.25,1) both;transform:translate(-50%,-50%)}
+.battle-screen .impact-ring.damage-impact::before{content:"";position:absolute;left:50%;top:50%;width:120%;height:3px;transform:translate(-50%,-50%) rotate(-32deg);background:#fff8ce;box-shadow:0 0 12px var(--fx-color);border-radius:20px}
+.battle-screen .impact-ring.shield-impact{border:3px double #c7e9ff;box-shadow:0 0 17px #9bddff;background:radial-gradient(circle,transparent 40%,#87caff44 60%,transparent);border-radius:12px}
+@keyframes rift-impact{0%{scale:.42;opacity:.95}100%{scale:2.55;opacity:0}}
+.impact-particle{position:absolute;left:50%;top:50%;width:4px;height:4px;border-radius:1px;background:var(--fx-color);box-shadow:0 0 6px var(--fx-color);animation:particle-spark .52s var(--particle-delay) ease-out both}
+@keyframes particle-spark{from{transform:translate(0,0) rotate(0);opacity:1}to{transform:translate(var(--dx),var(--dy)) rotate(90deg);opacity:0}}
+.battle-screen .combat-number{pointer-events:none;position:absolute;z-index:15;top:31%;left:50%;display:flex;align-items:center;gap:5px;border:none!important;background:transparent!important;color:var(--fx-color)!important;box-shadow:none;padding:0;text-shadow:0 2px 2px #040608,0 0 5px #000,1px 0 #000,-1px 0 #000;white-space:nowrap;transform:translateX(calc(-50% + var(--float-offset,0px)));animation:rift-number .76s cubic-bezier(.15,.55,.4,1) both;font-variant-numeric:tabular-nums}
+.number-content{display:grid;justify-items:center;line-height:1;gap:2px}
+.battle-screen .combat-number .number-amount{font:900 clamp(22px,3.8vw,48px)/.93 Arial,sans-serif;letter-spacing:-.035em;color:var(--fx-color);text-shadow:0 2px 2px #000,0 0 12px #000}
+.battle-screen .combat-number.heavy .number-amount{font-size:clamp(28px,4.7vw,58px)}
+.battle-screen .combat-number .number-label{font:850 10px/1 Arial,sans-serif;letter-spacing:.12em;color:#fff1df}
+.battle-screen .combat-number .floating-icon{font-size:clamp(16px,2vw,25px)}
+.mitigated-number{font:800 12px/1 Arial,sans-serif;color:#a6e0ff}
+@keyframes rift-number{0%{opacity:0;translate:0 7px;scale:.75}16%{opacity:1;scale:1.13}48%{opacity:1;translate:0 -17px;scale:1}100%{opacity:0;translate:0 -47px;scale:.87}}
+/* The rift is visually distinct but never makes targeting or the hand inaccessible. */
+.rift-label{color:#ffaf98!important;letter-spacing:.13em;text-shadow:0 0 10px #ed7459}
+.rift-arena{position:relative;isolation:isolate}
+.rift-portal{position:absolute;z-index:-1;right:5%;top:3%;width:46%;height:90%;pointer-events:none;background:radial-gradient(ellipse,#e3334135 0%,#9a253a34 37%,#15031c00 72%);animation:rift-pulse 3.8s ease-in-out infinite}
+@keyframes rift-pulse{50%{opacity:.55;scale:1.05}}
+.battle-screen .combatant.demon-foe{height:100%;max-width:560px;min-width:0}
+.demon-foe .enemy-art{filter:drop-shadow(0 0 14px #f5524770) drop-shadow(0 8px 8px #000b)}
+.battle-screen .demon-foe h2{color:#ffbc9b;text-shadow:0 2px 5px #000,0 0 14px #d84546}
+.rift-announcement{position:absolute;z-index:30;pointer-events:none;inset:0;display:grid;place-content:center;justify-items:center;text-align:center;background:radial-gradient(ellipse,#1c0717d9 0%,#160811a0 33%,transparent 76%);color:#ffbd91;text-shadow:0 0 18px #d84235,0 3px 4px #000;animation:rift-announce 1.5s ease both}
+.rift-announcement strong{font:800 clamp(22px,5vw,58px)/1.15 Georgia,serif;letter-spacing:.1em}
+.rift-announcement small{font-weight:750;letter-spacing:.15em;font-size:clamp(10px,1.2vw,15px)}
+.rift-sigil{font-size:clamp(34px,7vw,75px);line-height:1}
+@keyframes rift-announce{0%{opacity:0;scale:.96}12%,72%{opacity:1;scale:1}100%{opacity:0;scale:1.02}}
+.route-node.demon{border-color:#ff9b86;background:radial-gradient(circle,#732e45,#351624);color:#ffb79b;box-shadow:0 0 13px #fe6357a0}
+.rift-reward .room-heading h1,.rift-reward h1{color:#ffd2a8}.rift-reward .rift-heal{color:#a1e8ad}
+.rift-reward .reward-grid .card{border-color:#e5a56f;box-shadow:0 4px 20px #a84c3540}
+@media(min-width:721px){.battle-screen .combatant .intent{max-width:100%}.battle-screen .arena.swarm-arena .combatant .intent{padding:1px 3px!important;min-height:23px}.battle-screen .arena.swarm-arena .vital-gauge{height:8px}.battle-screen .arena.swarm-arena .vital-line{min-height:13px}.battle-screen .arena.swarm-arena .vital-line .hp-numbers{font-size:11px}}
+@media(max-width:720px) and (orientation:portrait){
+ .battle-screen .combatant .intent{min-height:20px;padding:1px 3px!important;gap:2px;border-radius:5px}
+ .battle-screen .intent .intent-value{font-size:16px}.battle-screen .intent .intent-symbol{font-size:16px;min-width:14px}.battle-screen .intent .intent-label,.battle-screen .intent .intent-target{font-size:7px}
+ .battle-screen .vital-line{min-height:13px;gap:3px}.battle-screen .vital-line .hp-numbers{font-size:11px}.vital-gauge{height:8px}
+ .aether-orb .aether-current{font-size:22px}.aether-orb .aether-cap{font-size:11px}
+ .battle-screen .arena.swarm-arena .combatant .intent{min-height:14px;padding:0!important}.battle-screen .arena.swarm-arena .intent-symbol{min-width:9px;font-size:10px}.battle-screen .arena.swarm-arena .intent-value{font-size:9px}
+ .battle-screen .arena.swarm-arena .vital-line .hp-numbers{font-size:8px}.battle-screen .arena.swarm-arena .vital-gauge{height:5px}
+ .rift-portal{width:90%;right:5%;height:50%;top:0}
+ .battle-screen .combat-number .number-label{font-size:8px}
+}
+@media(prefers-reduced-motion:reduce){.vital-fill{transition:none}.combat-trail,.impact-particle{display:none!important}.battle-screen .combat-number,.battle-screen .combatant .impact-ring,.rift-announcement,.rift-portal,.battle-screen .hand .card{animation:none!important}}

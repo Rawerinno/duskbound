@@ -13,7 +13,7 @@ import urllib.request
 import webbrowser
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
-VERSION = "0.8.0"
+VERSION = "0.9.0"
 APP = "duskbound"
 DEFAULT_PORT = 8769
 ROOT = Path(__file__).resolve().parent
@@ -34,6 +34,8 @@ ASSETS = {
     "/potion-art.js": ("potion-art.js", "application/javascript; charset=utf-8"),
     "/relic-expansion-art.js": ("relic-expansion-art.js", "application/javascript; charset=utf-8"),
     "/invasion-art.js": ("invasion-art.js", "application/javascript; charset=utf-8"),
+    "/rift-art.js": ("rift-art.js", "application/javascript; charset=utf-8"),
+    "/rift-sound.js": ("rift-sound.js", "application/javascript; charset=utf-8"),
     "/game.js": ("game.js", "application/javascript; charset=utf-8"),
     "/app.js": ("app.js", "application/javascript; charset=utf-8"),
 }
